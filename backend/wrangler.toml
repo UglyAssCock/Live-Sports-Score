@@ -1,0 +1,29 @@
+name = "scorvia-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+# KV namespace that stores the last seen state of live fixtures so each
+# event is notified exactly once. Create it with:
+#   npx wrangler kv namespace create STATE
+# and paste the returned id below (or set it in CI, see backend/README.md).
+[[kv_namespaces]]
+binding = "STATE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+# "true" enables the cron live-event notifier (needs FCM secrets).
+NOTIFY_ENABLED = "false"
+# Comma separated API-Football league ids watched by the notifier.
+# Empty = every live fixture (costs more KV writes, see README).
+TRACKED_LEAGUES = "2,3,848,39,140,135,78,61,1,4,9,6,307,186,253,94,88,203,71,128,262"
+# Requests per minute allowed per client IP (best effort, per isolate).
+RATE_LIMIT_PER_MINUTE = "120"
+
+# Runs the notifier once a minute (the shortest Cron Trigger interval).
+[triggers]
+crons = ["* * * * *"]
+
+# Secrets (never commit them) – set with `npx wrangler secret put NAME`:
+#   APISPORTS_KEY         API-Sports dashboard key (required)
+#   CLIENT_TOKEN          optional shared token the app sends as X-Client-Token
+#   FCM_SERVICE_ACCOUNT   Firebase service-account JSON (required if NOTIFY_ENABLED)
