@@ -24,43 +24,50 @@ class FakeRepository implements SportsRepository {
   final requestedDays = <DateTime>[];
   final _now = DateTime.now().toUtc();
 
-  static const pl = LeagueRef(id: 39, name: 'Premier League', country: 'England', season: 2026, seasonParam: '2026', round: 'Regular Season - 17');
+  static const pl = LeagueRef(
+    id: 39,
+    name: 'Premier League',
+    country: 'England',
+    season: 2026,
+    seasonParam: '2026',
+    round: 'Regular Season - 17',
+  );
   static const liga = LeagueRef(id: 140, name: 'La Liga', country: 'Spain', season: 2026, seasonParam: '2026');
 
   List<MatchSummary> get matches => [
-        MatchSummary(
-          id: 1,
-          sport: Sport.football,
-          kickoff: _now.subtract(const Duration(minutes: 60)),
-          status: MatchStatus.fromCode('2H', elapsed: 63),
-          home: const TeamRef(id: 33, name: 'North City'),
-          away: const TeamRef(id: 40, name: 'South United'),
-          league: pl,
-          homeScore: 2,
-          awayScore: 1,
-          homeRed: 1,
-        ),
-        MatchSummary(
-          id: 2,
-          sport: Sport.football,
-          kickoff: _now.add(const Duration(hours: 3)),
-          status: MatchStatus.fromCode('NS'),
-          home: const TeamRef(id: 50, name: 'East Rovers'),
-          away: const TeamRef(id: 51, name: 'West Athletic'),
-          league: liga,
-        ),
-        MatchSummary(
-          id: 3,
-          sport: Sport.football,
-          kickoff: _now.subtract(const Duration(hours: 4)),
-          status: MatchStatus.fromCode('FT', elapsed: 90),
-          home: const TeamRef(id: 60, name: 'Harbour FC', winner: false),
-          away: const TeamRef(id: 61, name: 'Valley Town', winner: true),
-          league: liga,
-          homeScore: 0,
-          awayScore: 3,
-        ),
-      ];
+    MatchSummary(
+      id: 1,
+      sport: Sport.football,
+      kickoff: _now.subtract(const Duration(minutes: 60)),
+      status: MatchStatus.fromCode('2H', elapsed: 63),
+      home: const TeamRef(id: 33, name: 'North City'),
+      away: const TeamRef(id: 40, name: 'South United'),
+      league: pl,
+      homeScore: 2,
+      awayScore: 1,
+      homeRed: 1,
+    ),
+    MatchSummary(
+      id: 2,
+      sport: Sport.football,
+      kickoff: _now.add(const Duration(hours: 3)),
+      status: MatchStatus.fromCode('NS'),
+      home: const TeamRef(id: 50, name: 'East Rovers'),
+      away: const TeamRef(id: 51, name: 'West Athletic'),
+      league: liga,
+    ),
+    MatchSummary(
+      id: 3,
+      sport: Sport.football,
+      kickoff: _now.subtract(const Duration(hours: 4)),
+      status: MatchStatus.fromCode('FT', elapsed: 90),
+      home: const TeamRef(id: 60, name: 'Harbour FC', winner: false),
+      away: const TeamRef(id: 61, name: 'Valley Town', winner: true),
+      league: liga,
+      homeScore: 0,
+      awayScore: 3,
+    ),
+  ];
 
   Fetched<T> _f<T>(T v) => Fetched(v, fetchedAt: DateTime.now());
 
@@ -80,18 +87,20 @@ class FakeRepository implements SportsRepository {
       _ok(matches.where((m) => m.status.isLive).toList());
 
   @override
-  Future<Fetched<MatchDetail>> matchDetail(Sport sport, int id, {bool force = false}) => _ok(MatchDetail(
-        summary: matches.firstWhere((m) => m.id == id),
-        events: const [
-          MatchEvent(minute: 12, kind: EventKind.goal, teamId: 33, playerName: 'A. Striker', assistName: 'B. Winger'),
-          MatchEvent(minute: 40, kind: EventKind.yellow, teamId: 40, playerName: 'C. Back'),
-          MatchEvent(minute: 55, kind: EventKind.red, teamId: 33, playerName: 'D. Mid'),
-        ],
-        statistics: const [
-          StatLine(type: 'Ball Possession', home: '55%', away: '45%'),
-          StatLine(type: 'Total Shots', home: 12, away: 7),
-        ],
-      ));
+  Future<Fetched<MatchDetail>> matchDetail(Sport sport, int id, {bool force = false}) => _ok(
+    MatchDetail(
+      summary: matches.firstWhere((m) => m.id == id),
+      events: const [
+        MatchEvent(minute: 12, kind: EventKind.goal, teamId: 33, playerName: 'A. Striker', assistName: 'B. Winger'),
+        MatchEvent(minute: 40, kind: EventKind.yellow, teamId: 40, playerName: 'C. Back'),
+        MatchEvent(minute: 55, kind: EventKind.red, teamId: 33, playerName: 'D. Mid'),
+      ],
+      statistics: const [
+        StatLine(type: 'Ball Possession', home: '55%', away: '45%'),
+        StatLine(type: 'Total Shots', home: 12, away: 7),
+      ],
+    ),
+  );
 
   @override
   Future<Fetched<List<MatchSummary>>> headToHead(Sport sport, int homeId, int awayId) => _ok(const []);
@@ -101,21 +110,51 @@ class FakeRepository implements SportsRepository {
 
   @override
   Future<Fetched<List<LeagueInfo>>> leagues(Sport sport) => _ok(const [
-        LeagueInfo(league: pl, seasons: [Season(year: 2026, param: '2026', current: true)]),
-        LeagueInfo(league: liga, seasons: [Season(year: 2026, param: '2026', current: true)]),
-      ]);
+    LeagueInfo(
+      league: pl,
+      seasons: [Season(year: 2026, param: '2026', current: true)],
+    ),
+    LeagueInfo(
+      league: liga,
+      seasons: [Season(year: 2026, param: '2026', current: true)],
+    ),
+  ]);
 
   @override
-  Future<Fetched<LeagueInfo?>> league(Sport sport, int id) =>
-      _ok(LeagueInfo(league: id == 39 ? pl : liga, seasons: const [Season(year: 2026, param: '2026', current: true)]));
+  Future<Fetched<LeagueInfo?>> league(Sport sport, int id) => _ok(
+    LeagueInfo(
+      league: id == 39 ? pl : liga,
+      seasons: const [Season(year: 2026, param: '2026', current: true)],
+    ),
+  );
 
   @override
   Future<Fetched<List<StandingGroup>>> standings(Sport sport, int leagueId, String season, {bool force = false}) =>
       _ok(const [
-        StandingGroup(name: 'Premier League', rows: [
-          StandingRow(rank: 1, team: TeamRef(id: 33, name: 'North City'), points: 40, played: 17, win: 12, draw: 4, lose: 1, description: 'Promotion - Champions League'),
-          StandingRow(rank: 2, team: TeamRef(id: 40, name: 'South United'), points: 36, played: 17, win: 11, draw: 3, lose: 3),
-        ]),
+        StandingGroup(
+          name: 'Premier League',
+          rows: [
+            StandingRow(
+              rank: 1,
+              team: TeamRef(id: 33, name: 'North City'),
+              points: 40,
+              played: 17,
+              win: 12,
+              draw: 4,
+              lose: 1,
+              description: 'Promotion - Champions League',
+            ),
+            StandingRow(
+              rank: 2,
+              team: TeamRef(id: 40, name: 'South United'),
+              points: 36,
+              played: 17,
+              win: 11,
+              draw: 3,
+              lose: 3,
+            ),
+          ],
+        ),
       ]);
 
   @override
@@ -129,8 +168,13 @@ class FakeRepository implements SportsRepository {
   Future<Fetched<List<TopPlayer>>> topAssists(int leagueId, int season) => _ok(const []);
 
   @override
-  Future<Fetched<TeamInfo?>> team(Sport sport, int id) =>
-      _ok(TeamInfo(team: TeamRef(id: id, name: 'North City'), country: 'England', founded: 1880));
+  Future<Fetched<TeamInfo?>> team(Sport sport, int id) => _ok(
+    TeamInfo(
+      team: TeamRef(id: id, name: 'North City'),
+      country: 'England',
+      founded: 1880,
+    ),
+  );
 
   @override
   Future<Fetched<List<MatchSummary>>> teamMatches(Sport sport, int teamId, {required bool upcoming}) => _ok(const []);
@@ -158,8 +202,15 @@ class FakeRepository implements SportsRepository {
 
   @override
   Future<SearchResults> search(String query) async => SearchResults(
-        teams: query.toLowerCase().contains('nor') ? const [TeamInfo(team: TeamRef(id: 33, name: 'North City'), country: 'England')] : const [],
-      );
+    teams: query.toLowerCase().contains('nor')
+        ? const [
+            TeamInfo(
+              team: TeamRef(id: 33, name: 'North City'),
+              country: 'England',
+            ),
+          ]
+        : const [],
+  );
 
   @override
   Future<void> clearCache() async {}
@@ -209,12 +260,14 @@ Future<TestApp> pumpApp(
   bool exitConfirm = true,
   FakeRepository? repo,
   Size? size,
+  bool dark = false,
 }) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   SharedPreferences.setMockInitialValues({
     'settings.onboardingDone': onboardingDone,
     'settings.exitConfirm': exitConfirm,
     'settings.reduceMotion': true,
+    'settings.themeMode': dark ? ThemeMode.dark.index : ThemeMode.light.index,
     'settings.locale': 'en',
   });
   final prefs = await SharedPreferences.getInstance();
@@ -222,26 +275,29 @@ Future<TestApp> pumpApp(
   final r = repo ?? FakeRepository();
   final notif = FakeNotifications(prefs);
   final ads = FakeAds();
-  if (size != null) {
+  size ??= const Size(430, 2400);
+  {
     tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = size.width > 700 ? 2 : 1;
     addTearDown(tester.view.reset);
   }
-  await tester.pumpWidget(ProviderScope(
-    retry: (_, _) => null,
-    overrides: [
-      sharedPrefsProvider.overrideWithValue(prefs),
-      packageInfoProvider.overrideWithValue(
-        PackageInfo(appName: 'Scorvia', packageName: 'com.scorvia.app', version: '1.0.0', buildNumber: '1'),
-      ),
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(r),
-      notificationServiceProvider.overrideWithValue(notif),
-      adsManagerProvider.overrideWithValue(ads),
-      timezoneProvider.overrideWithValue('UTC'),
-    ],
-    child: const ScorviaApp(),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        packageInfoProvider.overrideWithValue(
+          PackageInfo(appName: 'Scorvia', packageName: 'com.scorvia.app', version: '1.0.0', buildNumber: '1'),
+        ),
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(r),
+        notificationServiceProvider.overrideWithValue(notif),
+        adsManagerProvider.overrideWithValue(ads),
+        timezoneProvider.overrideWithValue('UTC'),
+      ],
+      child: const ScorviaApp(),
+    ),
+  );
   await settle(tester);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());

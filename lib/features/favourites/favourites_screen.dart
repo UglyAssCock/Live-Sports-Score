@@ -96,7 +96,7 @@ class _FavList extends ConsumerWidget {
     }
     final animate = !ref.watch(settingsProvider.select((s) => s.reduceMotion));
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
       itemCount: sorted.length,
       separatorBuilder: (_, _) => const SizedBox(height: 0),
       itemBuilder: (context, i) {

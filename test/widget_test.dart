@@ -10,8 +10,8 @@ void main() {
   testWidgets('home shows matches grouped by competition', (tester) async {
     await pumpApp(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Premier League'), findsWidgets);
-    expect(find.text('La Liga'), findsWidgets);
+    expect(find.textContaining('Premier League'), findsWidgets);
+    expect(find.textContaining('La Liga'), findsWidgets);
     expect(find.text('North City'), findsWidgets);
     expect(find.text('East Rovers'), findsWidgets);
   });
@@ -28,31 +28,33 @@ void main() {
   testWidgets('selecting another day requests that day', (tester) async {
     final app = await pumpApp(tester);
     final before = app.repo.requestedDays.length;
-    await tester.tap(find.text('Tomorrow').first);
+    await tester.tap(find.byTooltip('Next week'));
     await settle(tester);
     expect(app.repo.requestedDays.length, greaterThan(before));
     final today = DateTime.now();
     final last = app.repo.requestedDays.last;
-    expect(DateTime(last.year, last.month, last.day).difference(DateTime(today.year, today.month, today.day)).inDays, 1);
+    expect(
+      DateTime(last.year, last.month, last.day).difference(DateTime(today.year, today.month, today.day)).inDays,
+      7,
+    );
   });
 
   testWidgets('bottom navigation switches tabs', (tester) async {
     await pumpApp(tester);
-    final nav = find.byType(NavigationBar);
-    await tester.tap(find.descendant(of: nav, matching: find.text('Settings')));
+    await tester.tap(find.byTooltip('Settings').last);
     await settle(tester);
     expect(find.text('Dark'), findsOneWidget);
-    await tester.tap(find.descendant(of: nav, matching: find.text('Competitions')));
+    await tester.tap(find.byTooltip('Competitions').last);
     await settle(tester);
-    expect(find.text('Premier League'), findsWidgets);
-    await tester.tap(find.descendant(of: nav, matching: find.text('Home')));
+    expect(find.textContaining('Premier League'), findsWidgets);
+    await tester.tap(find.byTooltip('Home').last);
     await settle(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('theme can be switched to dark', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Settings')));
+    await tester.tap(find.byTooltip('Settings').last);
     await settle(tester);
     await tester.tap(find.text('Dark'));
     await settle(tester);

@@ -30,6 +30,8 @@ class Fmt {
 
   String fullDate(DateTime utc) => DateFormat('EEEE d MMMM y', _locale).format(utc.toLocal());
 
+  String monthYear(DateTime d) => DateFormat('MMMM y', _locale).format(d);
+
   String shortDate(DateTime utc) => DateFormat('d MMM y', _locale).format(utc.toLocal());
 
   String dateTime(DateTime utc) => '${fullDate(utc)} · ${time(utc)}';

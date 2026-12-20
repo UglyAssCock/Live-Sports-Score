@@ -9,9 +9,11 @@ import '../../core/l10n/strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/banner_ad_slot.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/match_row.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/sports_repository.dart';
 import '../settings/app_settings.dart';
 import 'home_state.dart';
 
@@ -44,7 +46,10 @@ class HomeScreen extends ConsumerWidget {
           await SystemNavigator.pop();
         }
       },
-      child: const Scaffold(body: _HomeBody(), bottomNavigationBar: BannerAdSlot()),
+      child: const Scaffold(
+        body: _HomeBody(),
+        bottomNavigationBar: SafeArea(top: false, child: BannerAdSlot()),
+      ),
     );
   }
 }
@@ -61,36 +66,71 @@ class _HomeBody extends ConsumerWidget {
     final notifier = ref.read(dayMatchesProvider(key).notifier);
 
     return RefreshIndicator(
-      edgeOffset: 200,
+      edgeOffset: 120,
       onRefresh: () => notifier.refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const _TopBar(),
+          const SliverToBoxAdapter(child: _Header()),
           const SliverToBoxAdapter(child: _SportSelector()),
-          const SliverToBoxAdapter(child: _DateStrip()),
+          ..._live(context, ref, async),
+          const SliverToBoxAdapter(child: _WeekCalendar()),
           SliverPersistentHeader(pinned: true, delegate: _FilterHeader(async.value?.data ?? const [])),
           ..._content(context, ref, async, notifier),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          const SliverToBoxAdapter(child: SizedBox(height: 110)),
         ],
       ),
     );
   }
 
-  List<Widget> _content(BuildContext context, WidgetRef ref, AsyncValue<dynamic> async, DayMatchesNotifier notifier) {
+  /// Carousel of live matches (popular competitions first).
+  List<Widget> _live(BuildContext context, WidgetRef ref, AsyncValue<Fetched<List<MatchSummary>>> async) {
+    final list = async.value?.data ?? const <MatchSummary>[];
+    final sport = ref.watch(selectedSportProvider);
+    final popular = popularLeagueIds[sport] ?? const <int>[];
+    int rank(MatchSummary m) {
+      final i = popular.indexOf(m.league.id);
+      return i < 0 ? 999 : i;
+    }
+
+    final live = list.where((m) => m.status.isLive && m.away.name.isNotEmpty).toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    if (live.isEmpty) return const [];
+    final l = context.l;
+    return [
+      SliverToBoxAdapter(
+        child: GlassSectionTitle(
+          l('liveMatchesN', {'n': live.length}),
+          action: l('seeAll'),
+          onAction: () => ref.read(matchFilterProvider.notifier).set(MatchFilter.live),
+        ),
+      ),
+      SliverToBoxAdapter(child: _LiveCarousel(matches: live.take(10).toList())),
+    ];
+  }
+
+  List<Widget> _content(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<Fetched<List<MatchSummary>>> async,
+    DayMatchesNotifier notifier,
+  ) {
     if (!async.hasValue) {
       if (async.hasError) {
         return [
           SliverFillRemaining(
             hasScrollBody: false,
-            child: ErrorState(error: async.error!, onRetry: notifier.refresh),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 90),
+              child: ErrorState(error: async.error!, onRetry: notifier.refresh),
+            ),
           ),
         ];
       }
       return const [SliverFillRemaining(child: MatchListSkeleton())];
     }
     final fetched = async.value!;
-    final all = (fetched.data as List<MatchSummary>);
+    final all = fetched.data;
     final sport = ref.watch(selectedSportProvider);
     final filter = ref.watch(matchFilterProvider);
     final settings = ref.watch(settingsProvider);
@@ -122,7 +162,10 @@ class _HomeBody extends ConsumerWidget {
 
     return [
       SliverToBoxAdapter(
-        child: FreshnessBar(fetched: fetched, error: notifier.lastError),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: FreshnessBar(fetched: fetched, error: notifier.lastError),
+        ),
       ),
       if (filtered.isEmpty)
         SliverFillRemaining(
@@ -135,51 +178,33 @@ class _HomeBody extends ConsumerWidget {
             body: all.isEmpty ? l('empty_matches_body') : null,
           ),
         ),
-      if (pinned.isNotEmpty)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: context.sc.accent.withValues(alpha: 0.5)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFC53D)),
-                        const SizedBox(width: 6),
-                        Text(l('favMatchesTop'), style: context.tt.titleSmall),
-                      ],
-                    ),
-                  ),
-                  for (final m in pinned) ...[
-                    Divider(height: 1, color: context.sc.outline.withValues(alpha: 0.6)),
-                    MatchRow(key: ValueKey('pin${m.id}'), match: m, showLeague: true),
-                  ],
-                ],
-              ),
-            ),
-          ).entrance(0, enabled: animate),
+      if (pinned.isNotEmpty) ...[
+        SliverToBoxAdapter(child: GlassSectionTitle(l('favMatchesTop'))),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList.builder(
+            itemCount: pinned.length,
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: MatchCard(key: ValueKey('pin${pinned[i].id}'), match: pinned[i]),
+            ).entrance(i, enabled: animate),
+          ),
         ),
+      ],
+      if (filtered.isNotEmpty) SliverToBoxAdapter(child: GlassSectionTitle(l('matchesN', {'n': filtered.length}))),
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         sliver: SliverList.builder(
           itemCount: groups.length,
           itemBuilder: (context, i) {
             final (league, matches) = groups[i];
             return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 4),
               child: CompetitionMatchesCard(
                 key: ValueKey('lg${league.id}${league.name}'),
                 league: league,
                 matches: matches,
-                initiallyExpanded: i < 25 || matches.any((m) => m.status.isLive),
+                initiallyExpanded: i < 6 || matches.any((m) => m.status.isLive) || favLeagueIds.contains(league.id),
                 onHeaderTap: league.id == 0 || !sport.available
                     ? null
                     : () => context.push('/competition/${sport.proxyPath}/${league.id}', extra: league),
@@ -194,61 +219,53 @@ class _HomeBody extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 
-class _TopBar extends ConsumerWidget {
-  const _TopBar();
+class _Header extends ConsumerWidget {
+  const _Header();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l;
-    return SliverAppBar(
-      floating: true,
-      snap: true,
-      titleSpacing: 16,
-      title: Row(
+    final sc = context.sc;
+    final h = DateTime.now().hour;
+    final greeting = h < 12 ? l('goodMorning') : (h < 18 ? l('goodAfternoon') : l('goodEvening'));
+    final top = MediaQuery.paddingOf(context).top;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top + 14, 20, 6),
+      child: Row(
         children: [
-          Image.asset(
-            'assets/images/logo_mark.png',
-            width: 30,
-            height: 30,
-            color: context.sc.accent,
-          ).animate().rotate(begin: -0.15, duration: 600.ms, curve: Curves.easeOutBack).fadeIn(),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                'SCORVIA',
-                style: TextStyle(
-                  fontFamily: AppTheme.scoreFont,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 24,
-                  letterSpacing: 1.6,
-                  color: context.tt.titleLarge!.color,
-                ),
-              ),
+          Container(
+            width: 48,
+            height: 48,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: sc.gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              boxShadow: [
+                BoxShadow(color: sc.accent.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6)),
+              ],
             ),
+            child: Image.asset('assets/images/logo_mark.png', color: Colors.white),
+          ).animate().rotate(begin: -0.2, duration: 700.ms, curve: Curves.easeOutBack).fadeIn(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l('hey'), style: context.tt.titleMedium!.copyWith(fontWeight: FontWeight.w600)),
+                Text(greeting, style: context.tt.bodySmall),
+              ],
+            ),
+          ),
+          RoundIconButton(icon: Icons.search_rounded, tooltip: l('search'), onPressed: () => context.go('/search')),
+          const SizedBox(width: 10),
+          RoundIconButton(
+            icon: Icons.notifications_none_rounded,
+            tooltip: l('notifications'),
+            badge: (ref.watch(favouritesProvider).value ?? const []).isNotEmpty,
+            onPressed: () => context.push('/notifications'),
           ),
         ],
       ),
-      actions: [
-        IconButton(
-          tooltip: l('search'),
-          onPressed: () => context.go('/search'),
-          icon: const Icon(Icons.search_rounded),
-        ),
-        IconButton(
-          tooltip: l('notifications'),
-          onPressed: () => context.push('/notifications'),
-          icon: const Icon(Icons.notifications_none_rounded),
-        ),
-        IconButton(
-          tooltip: l('settings'),
-          onPressed: () => context.go('/settings'),
-          icon: const Icon(Icons.tune_rounded),
-        ),
-        const SizedBox(width: 4),
-      ],
     );
   }
 }
@@ -260,86 +277,48 @@ class _SportSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedSportProvider);
     final l = context.l;
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: Sport.values.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final s = Sport.values[i];
-          final active = s == selected;
-          final sc = context.sc;
-          return Pressable(
-            onTap: () {
-              if (!s.available) {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: Text(l('unavailableSport', {'s': l.sport(s)}))));
-                return;
-              }
-              ref.read(selectedSportProvider.notifier).set(s);
-              ref.read(matchFilterProvider.notifier).set(MatchFilter.all);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: active ? sc.accent : sc.surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: active ? sc.accent : sc.outline),
-              ),
-              child: Row(
-                children: [
-                  Icon(s.icon, size: 18, color: active ? sc.onAccent : (s.available ? sc.muted : sc.subtle)),
-                  const SizedBox(width: 6),
-                  Text(
-                    l.sport(s),
-                    style: context.tt.labelLarge!.copyWith(
-                      color: active ? sc.onAccent : (s.available ? null : sc.subtle),
-                    ),
-                  ),
-                  if (!s.available) ...[
-                    const SizedBox(width: 6),
-                    Text(l('comingSoon'), style: context.tt.labelSmall!.copyWith(fontSize: 10, color: sc.subtle)),
-                  ],
-                ],
-              ),
+    return PillBar(
+      children: [
+        for (final s in Sport.values)
+          Opacity(
+            opacity: s.available ? 1 : 0.5,
+            child: PillChip(
+              label: s.available ? l.sport(s) : '${l.sport(s)} · ${l('comingSoon')}',
+              leading: Icon(s.icon),
+              selected: s == selected,
+              onTap: () {
+                if (!s.available) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l('unavailableSport', {'s': l.sport(s)}))));
+                  return;
+                }
+                ref.read(selectedSportProvider.notifier).set(s);
+                ref.read(matchFilterProvider.notifier).set(MatchFilter.all);
+              },
             ),
-          );
-        },
-      ),
+          ),
+      ],
     );
   }
 }
 
-class _DateStrip extends ConsumerStatefulWidget {
-  const _DateStrip();
+class _LiveCarousel extends StatefulWidget {
+  const _LiveCarousel({required this.matches});
+  final List<MatchSummary> matches;
 
   @override
-  ConsumerState<_DateStrip> createState() => _DateStripState();
+  State<_LiveCarousel> createState() => _LiveCarouselState();
 }
 
-class _DateStripState extends ConsumerState<_DateStrip> {
-  static const _extent = 56.0;
-  static const _range = 30;
-  late DateTime _anchor;
-  final _controller = ScrollController();
-
-  DateTime get _today {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
-  }
+class _LiveCarouselState extends State<_LiveCarousel> {
+  final _controller = PageController(viewportFraction: 0.88);
+  double _page = 0;
 
   @override
   void initState() {
     super.initState();
-    _anchor = _today;
-    final sel = ref.read(selectedDayProvider);
-    if (sel.difference(_anchor).inDays.abs() > _range) _anchor = sel;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(sel, animate: false));
+    _controller.addListener(() => setState(() => _page = _controller.page ?? 0));
   }
 
   @override
@@ -348,25 +327,65 @@ class _DateStripState extends ConsumerState<_DateStrip> {
     super.dispose();
   }
 
-  void _scrollTo(DateTime d, {bool animate = true}) {
-    if (!_controller.hasClients) return;
-    final index = d.difference(_anchor).inDays + _range;
-    final viewport = _controller.position.viewportDimension;
-    final target = (index * _extent + _extent / 2 - viewport / 2).clamp(0.0, _controller.position.maxScrollExtent);
-    if (animate) {
-      _controller.animateTo(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
-    } else {
-      _controller.jumpTo(target);
-    }
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.matches.length;
+    return Column(
+      children: [
+        SizedBox(
+          height: 222,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: n,
+            padEnds: n == 1,
+            clipBehavior: Clip.none,
+            itemBuilder: (context, i) {
+              final d = (i - _page).clamp(-1.0, 1.0);
+              return Transform.scale(
+                scale: 1 - d.abs() * 0.06,
+                child: Opacity(
+                  opacity: 1 - d.abs() * 0.35,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(start: i == 0 && n > 1 ? 20 : 6, end: 6),
+                    child: FeaturedMatchCard(match: widget.matches[i]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (n > 1)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < n; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: (_page.round() == i) ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: _page.round() == i ? context.sc.accent : context.sc.subtle.withValues(alpha: 0.4),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Week calendar card: month with arrows and seven day pills.
+class _WeekCalendar extends ConsumerWidget {
+  const _WeekCalendar();
+
+  DateTime get _today {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
   }
 
-  void _select(DateTime d) {
-    ref.read(selectedDayProvider.notifier).set(d);
-    _scrollTo(d);
-  }
-
-  Future<void> _pick() async {
-    final settings = ref.read(settingsProvider);
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: ref.read(selectedDayProvider),
@@ -375,90 +394,159 @@ class _DateStripState extends ConsumerState<_DateStrip> {
       helpText: context.l('pickDate'),
     );
     if (picked == null) return;
-    final d = DateTime(picked.year, picked.month, picked.day);
-    if (d.difference(_anchor).inDays.abs() > _range) setState(() => _anchor = d);
-    ref.read(selectedDayProvider.notifier).set(d);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(d));
-    if (settings.haptics) HapticFeedback.selectionClick();
+    ref.read(selectedDayProvider.notifier).set(DateTime(picked.year, picked.month, picked.day));
+    if (ref.read(settingsProvider).haptics) HapticFeedback.selectionClick();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedDayProvider);
-    final fmt = Fmt(context, ref.watch(settingsProvider));
-    final sc = context.sc;
+    final settings = ref.watch(settingsProvider);
+    final fmt = Fmt(context, settings);
     final l = context.l;
+    final sc = context.sc;
     final today = _today;
+    final offset = (selected.weekday - fmt.firstWeekday + 7) % 7;
+    final weekStart = DateTime(selected.year, selected.month, selected.day - offset);
+    void go(DateTime d) {
+      if (settings.haptics) HapticFeedback.selectionClick();
+      ref.read(selectedDayProvider.notifier).set(d);
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 58,
-              child: ListView.builder(
-                controller: _controller,
-                scrollDirection: Axis.horizontal,
-                itemExtent: _extent,
-                itemCount: _range * 2 + 1,
-                padding: const EdgeInsetsDirectional.only(start: 8),
-                itemBuilder: (context, i) {
-                  final d = _anchor.add(Duration(days: i - _range));
-                  final isSel = d == selected;
-                  final diff = d.difference(today).inDays;
-                  final label = switch (diff) {
-                    0 => l('today'),
-                    -1 => l('yesterday'),
-                    1 => l('tomorrow'),
-                    _ => fmt.weekdayShort(d),
-                  };
-                  return Pressable(
-                    onTap: () => _select(d),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: isSel ? sc.accent.withValues(alpha: context.isDark ? 0.16 : 0.13) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isSel ? sc.accent : Colors.transparent, width: 1.2),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            softWrap: false,
-                            style: context.tt.labelSmall!.copyWith(
-                              fontSize: 10.5,
-                              color: isSel ? sc.accent : (diff == 0 ? context.tt.bodyMedium!.color : sc.muted),
-                            ),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
+      child: GlassCard(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                RoundIconButton(
+                  icon: Icons.chevron_left_rounded,
+                  size: 34,
+                  tooltip: l('prevWeek'),
+                  onPressed: () => go(DateTime(selected.year, selected.month, selected.day - 7)),
+                ),
+                Expanded(
+                  child: Pressable(
+                    onTap: () => _pick(context, ref),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            fmt.monthYear(selected),
+                            style: context.tt.titleMedium,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${d.day}',
-                            style: TextStyle(
-                              fontFamily: AppTheme.scoreFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 19,
-                              color: isSel ? sc.accent : context.tt.bodyMedium!.color,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(Icons.calendar_month_rounded, size: 17, color: sc.muted),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+                RoundIconButton(
+                  icon: Icons.chevron_right_rounded,
+                  size: 34,
+                  tooltip: l('nextWeek'),
+                  onPressed: () => go(DateTime(selected.year, selected.month, selected.day + 7)),
+                ),
+              ],
             ),
-          ),
-          IconButton(
-            tooltip: l('pickDate'),
-            onPressed: _pick,
-            icon: Icon(Icons.calendar_month_rounded, color: sc.muted),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        final d = DateTime(weekStart.year, weekStart.month, weekStart.day + i);
+                        final isSel = d == selected;
+                        final isToday = d == today;
+                        final diff = d.difference(today).inDays;
+                        final label = switch (diff) {
+                          0 => l('today'),
+                          -1 => l('yesterday'),
+                          1 => l('tomorrow'),
+                          _ => fmt.weekdayShort(d),
+                        };
+                        return Semantics(
+                          selected: isSel,
+                          button: true,
+                          label: '$label ${d.day}',
+                          child: Pressable(
+                            onTap: () => go(d),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(100),
+                                gradient: isSel
+                                    ? LinearGradient(
+                                        colors: sc.gradient,
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                      )
+                                    : null,
+                                color: isSel ? null : (context.isDark ? sc.glass : Colors.white.withValues(alpha: 0.9)),
+                                border: Border.all(color: isSel ? Colors.transparent : sc.glassBorder),
+                                boxShadow: isSel
+                                    ? [
+                                        BoxShadow(
+                                          color: sc.accent.withValues(alpha: 0.35),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 5),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Column(
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                                      child: Text(
+                                        fmt.weekdayShort(d),
+                                        maxLines: 1,
+                                        style: context.tt.labelSmall!.copyWith(color: isSel ? Colors.white : sc.muted),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: 26,
+                                    height: 26,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isSel
+                                          ? Colors.white.withValues(alpha: 0.28)
+                                          : (isToday ? sc.accent.withValues(alpha: 0.12) : Colors.transparent),
+                                    ),
+                                    child: Text(
+                                      '${d.day}',
+                                      style: context.tt.labelLarge!.copyWith(
+                                        color: isSel ? Colors.white : null,
+                                        fontWeight: isSel || isToday ? FontWeight.w600 : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -469,9 +557,9 @@ class _FilterHeader extends SliverPersistentHeaderDelegate {
   final List<MatchSummary> matches;
 
   @override
-  double get minExtent => 52;
+  double get minExtent => 64;
   @override
-  double get maxExtent => 52;
+  double get maxExtent => 64;
 
   @override
   bool shouldRebuild(_FilterHeader old) => old.matches != matches;
@@ -499,44 +587,23 @@ class _FilterBar extends ConsumerWidget {
       MatchFilter.finished: l('finished'),
       MatchFilter.favourites: l('favourites'),
     };
-    return Container(
-      color: sc.background,
-      child: Column(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: elevated ? sc.background.withValues(alpha: 0.94) : Colors.transparent,
+        boxShadow: elevated ? [BoxShadow(color: sc.shadow, blurRadius: 12, offset: const Offset(0, 4))] : null,
+      ),
+      child: PillBar(
         children: [
-          Expanded(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              children: [
-                for (final f in MatchFilter.values)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      selected: current == f,
-                      onSelected: (_) => ref.read(matchFilterProvider.notifier).set(f),
-                      avatar: f == MatchFilter.live
-                          ? (liveCount > 0 ? const LiveDot(size: 6) : null)
-                          : (f == MatchFilter.favourites
-                                ? Icon(
-                                    Icons.star_rounded,
-                                    size: 16,
-                                    color: current == f ? sc.onAccent : const Color(0xFFFFC53D),
-                                  )
-                                : null),
-                      label: Text(
-                        f == MatchFilter.live && liveCount > 0 ? '${labels[f]} $liveCount' : labels[f]!,
-                        style: TextStyle(color: current == f ? sc.onAccent : null),
-                      ),
-                    ),
-                  ),
-              ],
+          for (final f in MatchFilter.values)
+            PillChip(
+              selected: current == f,
+              onTap: () => ref.read(matchFilterProvider.notifier).set(f),
+              leading: f == MatchFilter.live
+                  ? (liveCount > 0 ? const LiveDot(size: 6) : null)
+                  : (f == MatchFilter.favourites ? const Icon(Icons.star_rounded, color: Color(0xFFFFC53D)) : null),
+              label: f == MatchFilter.live && liveCount > 0 ? '${labels[f]} $liveCount' : labels[f]!,
             ),
-          ),
-          AnimatedOpacity(
-            opacity: elevated ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
-            child: Divider(height: 1, color: sc.outline),
-          ),
         ],
       ),
     );

@@ -10,6 +10,7 @@ import '../../core/config/env.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/glass.dart';
 import '../../data/repositories/providers.dart';
 import '../../services/ads_manager.dart';
 import '../../services/app_info.dart';
@@ -67,27 +68,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: SegmentedButton<ThemeMode>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  icon: const Icon(Icons.brightness_auto_rounded),
-                  label: Text(l('themeSystem')),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  icon: const Icon(Icons.light_mode_rounded),
-                  label: Text(l('themeLight')),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: const Icon(Icons.dark_mode_rounded),
-                  label: Text(l('themeDark')),
-                ),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (mode, icon, label) in [
+                  (ThemeMode.system, Icons.brightness_auto_rounded, l('themeSystem')),
+                  (ThemeMode.light, Icons.light_mode_rounded, l('themeLight')),
+                  (ThemeMode.dark, Icons.dark_mode_rounded, l('themeDark')),
+                ])
+                  PillChip(
+                    selected: s.themeMode == mode,
+                    leading: Icon(icon),
+                    label: label,
+                    onTap: () => ctrl.update((x) => x.copyWith(themeMode: mode)),
+                  ),
               ],
-              selected: {s.themeMode},
-              onSelectionChanged: (v) => ctrl.update((x) => x.copyWith(themeMode: v.first)),
             ),
           ),
           const Divider(),

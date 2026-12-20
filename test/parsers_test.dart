@@ -4,47 +4,56 @@ import 'package:scorvia/data/sources/api_sports/parsers.dart';
 
 /// Payload shapes follow the API-Football v3 / API-Sports v1 documentation.
 Map<String, dynamic> fixtureJson({String status = '2H', int? elapsed = 67, List<dynamic>? events}) => {
-      'fixture': {
-        'id': 1035001,
-        'referee': 'M. Oliver',
-        'timezone': 'UTC',
-        'date': '2026-12-20T15:00:00+00:00',
-        'timestamp': 1797778800,
-        'venue': {'id': 556, 'name': 'Old Trafford', 'city': 'Manchester'},
-        'status': {'long': 'Second Half', 'short': status, 'elapsed': elapsed, 'extra': null},
-      },
-      'league': {
-        'id': 39,
-        'name': 'Premier League',
-        'country': 'England',
-        'logo': 'https://media.api-sports.io/football/leagues/39.png',
-        'flag': 'https://media.api-sports.io/flags/gb-eng.svg',
-        'season': 2026,
-        'round': 'Regular Season - 17',
-      },
-      'teams': {
-        'home': {'id': 33, 'name': 'Manchester United', 'logo': 'x', 'winner': true},
-        'away': {'id': 40, 'name': 'Liverpool', 'logo': 'y', 'winner': false},
-      },
-      'goals': {'home': 2, 'away': 1},
-      'score': {
-        'halftime': {'home': 1, 'away': 0},
-        'fulltime': {'home': null, 'away': null},
-        'extratime': {'home': null, 'away': null},
-        'penalty': {'home': null, 'away': null},
-      },
-      'events': ?events,
-    };
+  'fixture': {
+    'id': 1035001,
+    'referee': 'M. Oliver',
+    'timezone': 'UTC',
+    'date': '2026-12-20T15:00:00+00:00',
+    'timestamp': 1797778800,
+    'venue': {'id': 556, 'name': 'Old Trafford', 'city': 'Manchester'},
+    'status': {'long': 'Second Half', 'short': status, 'elapsed': elapsed, 'extra': null},
+  },
+  'league': {
+    'id': 39,
+    'name': 'Premier League',
+    'country': 'England',
+    'logo': 'https://media.api-sports.io/football/leagues/39.png',
+    'flag': 'https://media.api-sports.io/flags/gb-eng.svg',
+    'season': 2026,
+    'round': 'Regular Season - 17',
+  },
+  'teams': {
+    'home': {'id': 33, 'name': 'Manchester United', 'logo': 'x', 'winner': true},
+    'away': {'id': 40, 'name': 'Liverpool', 'logo': 'y', 'winner': false},
+  },
+  'goals': {'home': 2, 'away': 1},
+  'score': {
+    'halftime': {'home': 1, 'away': 0},
+    'fulltime': {'home': null, 'away': null},
+    'extratime': {'home': null, 'away': null},
+    'penalty': {'home': null, 'away': null},
+  },
+  'events': ?events,
+};
 
-Map<String, dynamic> ev(int min, int team, String type, String detail, {int? extra, int? player, String? name, String? assist}) => {
-      'time': {'elapsed': min, 'extra': extra},
-      'team': {'id': team, 'name': 't', 'logo': null},
-      'player': {'id': player, 'name': name},
-      'assist': {'id': null, 'name': assist},
-      'type': type,
-      'detail': detail,
-      'comments': null,
-    };
+Map<String, dynamic> ev(
+  int min,
+  int team,
+  String type,
+  String detail, {
+  int? extra,
+  int? player,
+  String? name,
+  String? assist,
+}) => {
+  'time': {'elapsed': min, 'extra': extra},
+  'team': {'id': team, 'name': 't', 'logo': null},
+  'player': {'id': player, 'name': name},
+  'assist': {'id': null, 'name': assist},
+  'type': type,
+  'detail': detail,
+  'comments': null,
+};
 
 void main() {
   group('MatchStatus', () {
@@ -85,11 +94,15 @@ void main() {
     });
 
     test('counts cards from embedded events', () {
-      final m = ApiSportsParsers.fixture(fixtureJson(events: [
-        ev(10, 33, 'Card', 'Yellow Card', player: 1),
-        ev(55, 40, 'Card', 'Red Card', player: 2),
-        ev(70, 40, 'Card', 'Second Yellow card', player: 3),
-      ]));
+      final m = ApiSportsParsers.fixture(
+        fixtureJson(
+          events: [
+            ev(10, 33, 'Card', 'Yellow Card', player: 1),
+            ev(55, 40, 'Card', 'Red Card', player: 2),
+            ev(70, 40, 'Card', 'Second Yellow card', player: 3),
+          ],
+        ),
+      );
       expect(m.homeYellow, 1);
       expect(m.awayRed, 2);
       expect(m.homeRed, 0);
@@ -141,19 +154,26 @@ void main() {
     });
 
     test('lineups carry grid, formation and ratings', () {
-      final lineups = ApiSportsParsers.lineups([
-        {
-          'team': {'id': 33, 'name': 'MU', 'logo': null},
-          'coach': {'id': 1, 'name': 'Coach A', 'photo': null},
-          'formation': '4-2-3-1',
-          'startXI': [
-            {'player': {'id': 100, 'name': 'Keeper', 'number': 1, 'pos': 'G', 'grid': '1:1'}},
-          ],
-          'substitutes': [
-            {'player': {'id': 101, 'name': 'Sub', 'number': 14, 'pos': 'M', 'grid': null}},
-          ],
-        },
-      ], ratings: {100: 7.4});
+      final lineups = ApiSportsParsers.lineups(
+        [
+          {
+            'team': {'id': 33, 'name': 'MU', 'logo': null},
+            'coach': {'id': 1, 'name': 'Coach A', 'photo': null},
+            'formation': '4-2-3-1',
+            'startXI': [
+              {
+                'player': {'id': 100, 'name': 'Keeper', 'number': 1, 'pos': 'G', 'grid': '1:1'},
+              },
+            ],
+            'substitutes': [
+              {
+                'player': {'id': 101, 'name': 'Sub', 'number': 14, 'pos': 'M', 'grid': null},
+              },
+            ],
+          },
+        ],
+        ratings: {100: 7.4},
+      );
       expect(lineups.single.formation, '4-2-3-1');
       expect(lineups.single.coachName, 'Coach A');
       expect(lineups.single.startXI.single.rating, 7.4);
@@ -169,7 +189,9 @@ void main() {
             {
               'player': {'id': 100, 'name': 'Keeper'},
               'statistics': [
-                {'games': {'minutes': 90, 'rating': '6.9'}},
+                {
+                  'games': {'minutes': 90, 'rating': '6.9'},
+                },
               ],
             },
           ],
@@ -227,7 +249,14 @@ void main() {
           'away': {'id': 2, 'name': 'Away', 'logo': null},
         },
         'scores': {
-          'home': {'quarter_1': 30, 'quarter_2': 25, 'quarter_3': 10, 'quarter_4': null, 'over_time': null, 'total': 65},
+          'home': {
+            'quarter_1': 30,
+            'quarter_2': 25,
+            'quarter_3': 10,
+            'quarter_4': null,
+            'over_time': null,
+            'total': 65,
+          },
           'away': {'quarter_1': 22, 'quarter_2': 28, 'quarter_3': 8, 'quarter_4': null, 'over_time': null, 'total': 58},
         },
       });
@@ -340,14 +369,22 @@ void main() {
         'id': 1,
         'name': 'Old',
         'career': [
-          {'team': {'id': 33}, 'start': '2020-01-01', 'end': '2022-01-01'},
+          {
+            'team': {'id': 33},
+            'start': '2020-01-01',
+            'end': '2022-01-01',
+          },
         ],
       },
       {
         'id': 2,
         'name': 'Current',
         'career': [
-          {'team': {'id': 33}, 'start': '2024-01-01', 'end': null},
+          {
+            'team': {'id': 33},
+            'start': '2024-01-01',
+            'end': null,
+          },
         ],
       },
     ], 33);

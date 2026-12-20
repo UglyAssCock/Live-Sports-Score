@@ -16,7 +16,7 @@ enum NotifType { kickoff, goal, halftime, fulltime, redCard, penalty, reminder, 
 class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.system,
-    this.accent = Accent.volt,
+    this.accent = Accent.lavender,
     this.localeCode = 'system',
     this.timeFormat = TimeFormatPref.system,
     this.weekStart = WeekStart.monday,
@@ -66,7 +66,7 @@ class AppSettings {
   bool get premiumActive => premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
 
   /// The accent actually applied: premium accents fall back when expired.
-  Accent get effectiveAccent => accent.premium && !premiumActive ? Accent.volt : accent;
+  Accent get effectiveAccent => accent.premium && !premiumActive ? Accent.lavender : accent;
 
   bool notif(NotifType t) => notificationsEnabled && (notifTypes[t] ?? false);
 

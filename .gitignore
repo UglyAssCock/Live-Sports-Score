@@ -54,3 +54,4 @@ android/key.properties
 android/app/google-services.json
 .env
 backend/.dev.vars
+test/screenshots/

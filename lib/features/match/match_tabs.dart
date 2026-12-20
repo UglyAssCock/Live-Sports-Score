@@ -806,8 +806,7 @@ class _Pitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    final grass = dark ? const Color(0xFF12321F) : const Color(0xFF2F8F4E);
+    final sc = context.sc;
     return AspectRatio(
       aspectRatio: 0.66,
       child: ClipRRect(
@@ -855,10 +854,24 @@ class _Pitch extends StatelessWidget {
             place(home, true);
             place(away, false);
             return Container(
-              color: grass,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.alphaBlend(sc.accent.withValues(alpha: 0.10), sc.glass),
+                    Color.alphaBlend(const Color(0x22F472B6), sc.glass),
+                    Color.alphaBlend(sc.accent.withValues(alpha: 0.14), sc.glass),
+                  ],
+                ),
+                border: Border.all(color: sc.glassBorder, width: 1.2),
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: Stack(
                 children: [
-                  Positioned.fill(child: CustomPaint(painter: _PitchPainter())),
+                  Positioned.fill(
+                    child: CustomPaint(painter: _PitchPainter(context.isDark ? const Color(0x33FFFFFF) : Colors.white)),
+                  ),
                   Positioned(left: 10, top: 8, child: _FormationTag(lu: home)),
                   Positioned(left: 10, bottom: 8, child: _FormationTag(lu: away)),
                   ...children,
@@ -881,15 +894,7 @@ class _FormationTag extends StatelessWidget {
     children: [
       TeamLogo(lu.team.logo, size: 16),
       const SizedBox(width: 6),
-      Text(
-        lu.formation ?? '',
-        style: const TextStyle(
-          color: Colors.white,
-          fontFamily: AppTheme.scoreFont,
-          fontWeight: FontWeight.w700,
-          fontSize: 14,
-        ),
-      ),
+      Text(lu.formation ?? '', style: context.tt.labelMedium!.copyWith(fontWeight: FontWeight.w600)),
     ],
   );
 }
@@ -902,9 +907,18 @@ class _PitchPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = player;
-    final shirt = home ? context.sc.accent : const Color(0xFFF1F5F9);
-    final onShirt = home ? context.sc.onAccent : const Color(0xFF0F172A);
+    final sc = context.sc;
     final shortName = p.name.contains(' ') ? p.name.split(' ').last : p.name;
+    final ring = home ? sc.accent : const Color(0xFFF472B6);
+    final number = Text(
+      p.number?.toString() ?? '',
+      style: const TextStyle(
+        fontFamily: AppTheme.scoreFont,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+        color: Colors.white,
+      ),
+    );
     return GestureDetector(
       onTap: p.id == null ? null : () => context.push('/player/${p.id}'),
       child: Column(
@@ -914,38 +928,43 @@ class _PitchPlayer extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
+                width: 34,
+                height: 34,
+                padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  color: shirt,
                   shape: BoxShape.circle,
-                  boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
+                  gradient: LinearGradient(colors: [ring.withValues(alpha: 0.55), ring]),
+                  boxShadow: [
+                    BoxShadow(color: ring.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3)),
+                  ],
                 ),
-                child: Text(
-                  p.number?.toString() ?? '',
-                  style: TextStyle(
-                    fontFamily: AppTheme.scoreFont,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    color: onShirt,
+                child: ClipOval(
+                  child: ColoredBox(
+                    color: ring,
+                    child: p.id == null
+                        ? Center(child: number)
+                        // Player photos are served by API-Sports' media CDN under the player id.
+                        : Image.network(
+                            'https://media.api-sports.io/football/players/${p.id}.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Center(child: number),
+                          ),
                   ),
                 ),
               ),
-              if (p.rating != null) Positioned(right: -14, top: -6, child: RatingBadge(p.rating!, small: true)),
+              if (p.rating != null) Positioned(right: -16, top: -6, child: RatingBadge(p.rating!, small: true)),
             ],
           ),
           const SizedBox(height: 3),
           Text(
-            shortName,
+            [?p.number?.toString(), shortName].join(' ').toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
+            style: context.tt.labelSmall!.copyWith(
+              fontSize: 9.5,
               fontWeight: FontWeight.w600,
-              shadows: [Shadow(blurRadius: 3)],
+              color: context.tt.bodyMedium!.color,
             ),
           ),
         ],
@@ -955,15 +974,13 @@ class _PitchPlayer extends StatelessWidget {
 }
 
 class _PitchPainter extends CustomPainter {
+  _PitchPainter(this.lineColor);
+  final Color lineColor;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final stripe = Paint()..color = const Color(0x10FFFFFF);
-    const stripes = 10;
-    for (var i = 0; i < stripes; i += 2) {
-      canvas.drawRect(Rect.fromLTWH(0, size.height * i / stripes, size.width, size.height / stripes), stripe);
-    }
     final line = Paint()
-      ..color = const Color(0x66FFFFFF)
+      ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
     final w = size.width, h = size.height;
@@ -979,7 +996,7 @@ class _PitchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_PitchPainter old) => old.lineColor != lineColor;
 }
 
 // ---------------------------------------------------------------------------

@@ -23,20 +23,20 @@ class FakeApi extends ApiClient {
 }
 
 Map<String, dynamic> fixture(int id, String status) => {
-      'fixture': {
-        'id': id,
-        'timestamp': 1797778800,
-        'status': {'short': status, 'elapsed': status == 'FT' ? 90 : 30},
-        'venue': {},
-      },
-      'league': {'id': 39, 'name': 'Premier League', 'season': 2026},
-      'teams': {
-        'home': {'id': 1, 'name': 'A'},
-        'away': {'id': 2, 'name': 'B'},
-      },
-      'goals': {'home': 1, 'away': 0},
-      'score': {},
-    };
+  'fixture': {
+    'id': id,
+    'timestamp': 1797778800,
+    'status': {'short': status, 'elapsed': status == 'FT' ? 90 : 30},
+    'venue': {},
+  },
+  'league': {'id': 39, 'name': 'Premier League', 'season': 2026},
+  'teams': {
+    'home': {'id': 1, 'name': 'A'},
+    'away': {'id': 2, 'name': 'B'},
+  },
+  'goals': {'home': 1, 'away': 0},
+  'score': {},
+};
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;

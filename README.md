@@ -112,7 +112,13 @@ flutter test
 flutter run --dart-define=API_BASE_URL=https://scorvia-proxy.<you>.workers.dev
 ```
 
-Without `API_BASE_URL` the app still runs and shows a clear **"Data source not configured"** state. It never falls back to sample data.
+Without `API_BASE_URL` the app asks for the user's own API-Sports key (*Settings → API-Sports key*, or the button on the empty Home screen). The key is checked against `/status`, stored only on the device, and sent only to `*.api-sports.io`. This is meant for personal use; a public release should use the proxy so no key is needed on devices. With neither configured the app shows a clear "Data source not configured" state and never falls back to sample data.
+
+Screenshots for design review can be rendered with real fonts and test data:
+
+```bash
+flutter test test/screenshot_tool.dart --update-goldens   # writes test/screenshots/*.png (git-ignored)
+```
 
 ## 4. Configuration reference: every secret and variable
 
@@ -220,4 +226,4 @@ Cost notes:
   - Clear cache and history, rate the app ("تقييم التطبيق", Play Store), privacy, terms and ad privacy.
 - **Onboarding**: animated and skippable on first launch, replayable from Settings.
 
-Fonts: Barlow, Barlow Condensed and Tajawal, licensed under the SIL Open Font License (`assets/fonts/OFL-*.txt`).
+Fonts: Poppins and Tajawal, licensed under the SIL Open Font License (`assets/fonts/OFL-*.txt`).

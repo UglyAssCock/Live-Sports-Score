@@ -7,6 +7,7 @@ import '../../app/theme/app_theme.dart' show ThemeX;
 import '../../core/l10n/strings.dart';
 import '../../core/utils/continents.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/glass.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/providers.dart';
 import '../favourites/favourites_controller.dart';
@@ -92,7 +93,7 @@ class _CompetitionsScreenState extends ConsumerState<CompetitionsScreen> {
                   .toList();
 
               return ListView(
-                padding: const EdgeInsets.only(bottom: 24),
+                padding: const EdgeInsets.only(bottom: 110),
                 children: [
                   if (_query.isEmpty && favLeagues.isNotEmpty) ...[
                     SectionHeader(l('favourites')),
@@ -132,24 +133,17 @@ class _SportChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l;
     final sports = Sport.values.where((s) => s.available && (s == Sport.football || s.isTeamGame)).toList();
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          for (final s in sports)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                selected: s == selected,
-                avatar: Icon(s.icon, size: 16, color: s == selected ? context.sc.onAccent : context.sc.muted),
-                label: Text(l.sport(s), style: TextStyle(color: s == selected ? context.sc.onAccent : null)),
-                onSelected: (_) => ref.read(selectedSportProvider.notifier).set(s),
-              ),
-            ),
-        ],
-      ),
+    return PillBar(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        for (final s in sports)
+          PillChip(
+            selected: s == selected,
+            leading: Icon(s.icon),
+            label: l.sport(s),
+            onTap: () => ref.read(selectedSportProvider.notifier).set(s),
+          ),
+      ],
     );
   }
 }

@@ -8,6 +8,7 @@ import '../../core/l10n/strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/banner_ad_slot.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/standings_table.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/providers.dart';
@@ -86,15 +87,43 @@ class MatchScreen extends ConsumerWidget {
               handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
               sliver: SliverAppBar(
                 pinned: true,
-                expandedHeight: 258,
+                expandedHeight: 318,
                 forceElevated: inner,
+                backgroundColor: inner ? context.sc.background.withValues(alpha: 0.96) : Colors.transparent,
+                leadingWidth: 68,
+                leading: Center(
+                  child: RoundIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 44,
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                ),
                 title: _CollapsedTitle(summary: summary),
-                actions: [_MatchActions(summary: summary)],
+                actions: [
+                  _MatchActions(summary: summary),
+                  const SizedBox(width: 12),
+                ],
                 flexibleSpace: FlexibleSpaceBar(
                   collapseMode: CollapseMode.parallax,
                   background: _Scoreboard(summary: summary, refreshing: async.isLoading && async.hasValue),
                 ),
-                bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1, height: 44)]),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(66),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: context.isDark ? context.sc.glass : Colors.white.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: context.sc.glassBorder),
+                      ),
+                      child: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1, height: 42)]),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -117,8 +146,10 @@ class _CollapsedTitle extends StatelessWidget {
       final range = settings.maxExtent - settings.minExtent;
       t = range <= 0 ? 1 : 1 - ((settings.currentExtent - settings.minExtent) / range).clamp(0.0, 1.0);
     }
+    final o = Curves.easeIn.transform(((t - 0.6) / 0.4).clamp(0.0, 1.0));
+    if (o == 0) return Text(context.l('matchDetails'));
     return Opacity(
-      opacity: Curves.easeIn.transform(((t - 0.6) / 0.4).clamp(0.0, 1.0)),
+      opacity: o,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -126,7 +157,7 @@ class _CollapsedTitle extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             summary.status.hasScore ? '${summary.homeScore ?? 0} - ${summary.awayScore ?? 0}' : 'vs',
-            style: const TextStyle(fontFamily: AppTheme.scoreFont, fontSize: 22, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontFamily: AppTheme.scoreFont, fontSize: 20, fontWeight: FontWeight.w400),
           ),
           const SizedBox(width: 8),
           TeamLogo(summary.away.logo, size: 22),
@@ -147,37 +178,50 @@ class _MatchActions extends ConsumerWidget {
     final fav = ref.watch(isFavouriteProvider((type: FavType.match, sport: m.sport, id: m.id)));
     final notif = ref.read(notificationServiceProvider);
     final settings = ref.watch(settingsProvider);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (m.status.isScheduled) _ReminderButton(match: m, notif: notif, minutes: settings.reminderMinutes),
-        FavouriteStar(
-          active: fav,
-          tooltip: l(fav ? 'matchAlertsOn' : 'notifyMe'),
-          onToggle: () async {
-            final on = await ref.read(favouritesControllerProvider).toggleMatch(m);
-            if (on) await notif.requestPermission();
-            return on;
-          },
+    final sc = context.sc;
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          backgroundColor: context.isDark ? sc.glass : Colors.white,
+          fixedSize: const Size(44, 44),
+          minimumSize: const Size(44, 44),
+          shape: CircleBorder(side: BorderSide(color: sc.glassBorder)),
+          elevation: 0,
         ),
-        IconButton(
-          tooltip: l('share'),
-          icon: const Icon(Icons.ios_share_rounded),
-          onPressed: () {
-            final fmt = Fmt(context, settings);
-            final text = m.status.hasScore
-                ? l('shareMatch', {
-                    'h': m.home.name,
-                    'hs': m.homeScore ?? 0,
-                    'as': m.awayScore ?? 0,
-                    'a': m.away.name,
-                    'c': m.league.name,
-                  })
-                : '${m.home.name} – ${m.away.name} · ${m.league.name} · ${fmt.dateTime(m.kickoff)}';
-            shareText(text, ref.read(packageInfoProvider));
-          },
-        ),
-      ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (m.status.isScheduled) _ReminderButton(match: m, notif: notif, minutes: settings.reminderMinutes),
+          FavouriteStar(
+            active: fav,
+            tooltip: l(fav ? 'matchAlertsOn' : 'notifyMe'),
+            onToggle: () async {
+              final on = await ref.read(favouritesControllerProvider).toggleMatch(m);
+              if (on) await notif.requestPermission();
+              return on;
+            },
+          ),
+          IconButton(
+            tooltip: l('share'),
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () {
+              final fmt = Fmt(context, settings);
+              final text = m.status.hasScore
+                  ? l('shareMatch', {
+                      'h': m.home.name,
+                      'hs': m.homeScore ?? 0,
+                      'as': m.awayScore ?? 0,
+                      'a': m.away.name,
+                      'c': m.league.name,
+                    })
+                  : '${m.home.name} – ${m.away.name} · ${m.league.name} · ${fmt.dateTime(m.kickoff)}';
+              shareText(text, ref.read(packageInfoProvider));
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -255,7 +299,7 @@ class _Scoreboard extends ConsumerWidget {
     final agg = ref.watch(aggregateProvider(m)).value;
     final teamPages = m.sport.capabilities.teamProfiles;
 
-    Widget team(TeamRef t, String hero) => Expanded(
+    Widget team(TeamRef t, String hero, String caption) => Expanded(
       child: Pressable(
         onTap: teamPages && t.id != 0 ? () => context.push('/team/${t.id}', extra: t) : null,
         child: Column(
@@ -273,6 +317,8 @@ class _Scoreboard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: context.tt.titleSmall,
             ),
+            const SizedBox(height: 2),
+            Text(caption, style: context.tt.labelSmall!.copyWith(color: sc.subtle)),
           ],
         ),
       ),
@@ -280,27 +326,80 @@ class _Scoreboard extends ConsumerWidget {
 
     final scoreStyle = TextStyle(
       fontFamily: AppTheme.scoreFont,
-      fontSize: 46,
-      height: 1,
-      fontWeight: FontWeight.w800,
-      color: m.status.isLive ? sc.live : context.tt.titleLarge!.color,
+      fontSize: 50,
+      height: 1.05,
+      fontWeight: FontWeight.w300,
+      color: context.tt.titleLarge!.color,
     );
 
     final single = m.away.name.isEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: sc.background,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            sc.accent.withValues(alpha: context.isDark ? 0.10 : 0.08),
-            sc.background,
-          ],
-        ),
-      ),
-      padding: EdgeInsets.fromLTRB(12, top, 12, 52),
+    final extra = <String>[
+      if (m.penalties != null && m.status.wentToPenalties)
+        '${l('penalties')} ${m.penalties!.home}-${m.penalties!.away}',
+      if (agg != null) l('aggregate', {'h': agg.$1, 'a': agg.$2}),
+      if (m.halfTime != null && (m.status.isFinished || m.status.phase == MatchPhase.live) && m.status.short != '1H')
+        '${l('st_HT')} ${m.halfTime!.home ?? 0}-${m.halfTime!.away ?? 0}',
+      if (!m.status.hasScore) fmt.relativeDay(m.kickoff.toLocal()),
+    ];
+
+    final card = GlassCard(
+      highlight: m.status.isLive,
+      padding: const EdgeInsets.fromLTRB(14, 26, 14, 26),
+      child: single
+          ? Column(
+              children: [
+                Text(m.title ?? m.league.name, style: context.tt.headlineSmall, textAlign: TextAlign.center),
+                const SizedBox(height: 6),
+                Text(m.home.name, style: context.tt.bodyMedium),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                team(m.home, 'logo-${m.id}-h', l('atHome')),
+                SizedBox(
+                  width: 128,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      if (m.status.hasScore)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _AnimatedScore(value: m.homeScore ?? 0, style: scoreStyle),
+                              Text(':', style: scoreStyle),
+                              _AnimatedScore(value: m.awayScore ?? 0, style: scoreStyle),
+                            ],
+                          ),
+                        )
+                      else
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            fmt.time(m.kickoff),
+                            style: scoreStyle.copyWith(fontSize: 34, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      for (final e in extra)
+                        Text(
+                          e,
+                          textAlign: TextAlign.center,
+                          style: context.tt.labelSmall!.copyWith(color: sc.muted),
+                        ),
+                    ],
+                  ),
+                ),
+                team(m.away, 'logo-${m.id}-a', l('away')),
+              ],
+            ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top + 2, 20, 70),
       child: Column(
         children: [
           Pressable(
@@ -323,73 +422,18 @@ class _Scoreboard extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Expanded(
-            child: single
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(m.title ?? m.league.name, style: context.tt.headlineSmall, textAlign: TextAlign.center),
-                      const SizedBox(height: 6),
-                      Text(m.home.name, style: context.tt.bodyMedium),
-                      const SizedBox(height: 10),
-                      _StatusPill(summary: m),
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      team(m.home, 'logo-${m.id}-h'),
-                      SizedBox(
-                        width: 132,
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 6),
-                            if (m.status.hasScore)
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _AnimatedScore(value: m.homeScore ?? 0, style: scoreStyle),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      child: Text('-', style: scoreStyle.copyWith(color: sc.subtle)),
-                                    ),
-                                    _AnimatedScore(value: m.awayScore ?? 0, style: scoreStyle),
-                                  ],
-                                ),
-                              )
-                            else
-                              Text(
-                                fmt.time(m.kickoff),
-                                style: scoreStyle.copyWith(fontSize: 36, color: context.tt.titleLarge!.color),
-                              ),
-                            const SizedBox(height: 8),
-                            _StatusPill(summary: m),
-                            const SizedBox(height: 6),
-                            if (m.penalties != null && m.status.wentToPenalties)
-                              Text(
-                                '${l('penalties')} ${m.penalties!.home}-${m.penalties!.away}',
-                                style: context.tt.labelMedium,
-                              ),
-                            if (agg != null)
-                              Text(l('aggregate', {'h': agg.$1, 'a': agg.$2}), style: context.tt.labelMedium),
-                            if (m.halfTime != null &&
-                                (m.status.isFinished || m.status.phase == MatchPhase.live) &&
-                                m.status.short != '1H')
-                              Text(
-                                '${l('st_HT')} ${m.halfTime!.home ?? 0}-${m.halfTime!.away ?? 0}',
-                                style: context.tt.labelSmall,
-                              ),
-                            if (!m.status.hasScore)
-                              Text(fmt.relativeDay(m.kickoff.toLocal()), style: context.tt.labelMedium),
-                          ],
-                        ),
-                      ),
-                      team(m.away, 'logo-${m.id}-a'),
-                    ],
-                  ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                Positioned.fill(
+                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: card),
+                ),
+                Positioned(top: -13, child: _StatusPill(summary: m)),
+              ],
+            ),
           ),
           AnimatedOpacity(
             opacity: refreshing ? 1 : 0,
@@ -402,34 +446,36 @@ class _Scoreboard extends ConsumerWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
+class _StatusPill extends ConsumerWidget {
   const _StatusPill({required this.summary});
   final MatchSummary summary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = summary.status;
-    final sc = context.sc;
     final l = context.l;
     if (s.isLive) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const LiveDot(),
-          const SizedBox(width: 4),
-          Text(
-            statusLabel(l, s),
-            style: context.tt.titleSmall!.copyWith(color: sc.live, fontWeight: FontWeight.w800),
-          ),
-        ],
+      return NotchTag(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const LiveDot(size: 7),
+            const SizedBox(width: 2),
+            Text(
+              '${l('live')} · ${statusLabel(l, s)}',
+              style: TextStyle(color: context.sc.live, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
       );
     }
-    if (s.isScheduled) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: sc.surfaceHigh, borderRadius: BorderRadius.circular(6)),
-      child: Text(statusLabel(l, s), style: context.tt.labelMedium),
-    );
+    if (s.isScheduled) {
+      return NotchTag(
+        icon: Icons.schedule_rounded,
+        child: Text(Fmt(context, ref.watch(settingsProvider)).dateTime(summary.kickoff)),
+      );
+    }
+    return NotchTag(icon: Icons.sports_score_rounded, child: Text(statusLabel(l, s)));
   }
 }
 
