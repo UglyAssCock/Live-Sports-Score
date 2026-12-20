@@ -73,13 +73,15 @@ jobs:
           ADMOB_INTERSTITIAL_ID: ${{ vars.ADMOB_INTERSTITIAL_ID }}
           ADMOB_APP_OPEN_ID: ${{ vars.ADMOB_APP_OPEN_ID }}
           ADMOB_REWARDED_ID: ${{ vars.ADMOB_REWARDED_ID }}
+          PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
+          TERMS_URL: ${{ vars.TERMS_URL }}
         run: |
           # Empty values fall back to safe defaults in lib/core/config/env.dart
           # (Google test ad units, "data source not configured" screen).
           python3 - <<'PY'
           import json, os
           keys = ["API_BASE_URL", "CLIENT_TOKEN", "ADMOB_BANNER_ID", "ADMOB_INTERSTITIAL_ID",
-                  "ADMOB_APP_OPEN_ID", "ADMOB_REWARDED_ID"]
+                  "ADMOB_APP_OPEN_ID", "ADMOB_REWARDED_ID", "PRIVACY_POLICY_URL", "TERMS_URL"]
           defines = {k: os.environ[k] for k in keys if os.environ.get(k)}
           with open(os.path.join(os.environ["RUNNER_TEMP"], "defines.json"), "w") as f:
               json.dump(defines, f)

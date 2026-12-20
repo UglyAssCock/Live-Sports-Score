@@ -72,7 +72,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
-  flutter_native_splash: ^2.2.16
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -110,19 +109,7 @@ flutter:
         - asset: assets/fonts/Tajawal-ExtraBold.ttf
           weight: 800
 
-
-flutter_native_splash:
-  color: "#0A0F1A"
-  color_dark: "#0A0F1A"
-  image: assets/images/splash_logo.png
-  image_dark: assets/images/splash_logo.png
-  android_12:
-    color: "#0A0F1A"
-    color_dark: "#0A0F1A"
-    image: assets/images/splash_logo.png
-    image_dark: assets/images/splash_logo.png
-    icon_background_color: "#0A0F1A"
-    icon_background_color_dark: "#0A0F1A"
-  android: true
-  ios: false
-  web: false
+# Native splash resources (android/app/src/main/res/drawable*/launch_background.xml,
+# values*/styles.xml) were generated once with flutter_native_splash and are
+# committed; the package is not a dependency because its Android module does
+# not build with AGP 9.

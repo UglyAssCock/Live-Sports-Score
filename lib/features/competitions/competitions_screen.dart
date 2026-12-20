@@ -27,7 +27,7 @@ class _CompetitionsScreenState extends ConsumerState<CompetitionsScreen> {
   Widget build(BuildContext context) {
     final l = context.l;
     var sport = ref.watch(selectedSportProvider);
-    if (!sport.available) sport = Sport.football;
+    if (!sport.available || !(sport == Sport.football || sport.isTeamGame)) sport = Sport.football;
     final async = ref.watch(leaguesProvider(sport));
     final animate = !ref.watch(settingsProvider.select((s) => s.reduceMotion));
 
