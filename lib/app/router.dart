@@ -12,6 +12,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/player/player_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/app_settings.dart';
+import '../features/settings/api_key_screen.dart';
 import '../features/settings/notifications_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/shell_scaffold.dart';
@@ -80,6 +81,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/settings',
                 builder: (_, _) => const SettingsScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'api-key',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) => const ApiKeyScreen(),
+                  ),
                   GoRoute(
                     path: 'favourites',
                     parentNavigatorKey: rootNavigatorKey,

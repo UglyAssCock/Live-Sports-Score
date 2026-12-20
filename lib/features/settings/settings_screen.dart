@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/accents.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/config/api_key.dart';
 import '../../core/config/env.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/formatters.dart';
@@ -43,6 +44,20 @@ class SettingsScreen extends ConsumerWidget {
 
     final sections = <Widget>[
       // ---------------- Appearance
+      if (!Env.hasBackend) ...[
+        SectionHeader(l('dataSource')),
+        _Group(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.key_rounded),
+              title: Text(l('apiKeyTitle')),
+              subtitle: Text(ref.watch(apiKeyProvider).isEmpty ? l('apiKeyMissing') : l('apiKeySet')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/settings/api-key'),
+            ),
+          ],
+        ),
+      ],
       SectionHeader(l('appearance')),
       _Group(
         children: [

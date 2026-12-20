@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/api_key.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../db/app_database.dart';
@@ -20,7 +21,7 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+final apiClientProvider = Provider<ApiClient>((ref) => ApiClient(apiKey: ref.watch(apiKeyProvider)));
 
 /// Device IANA time zone, resolved before `runApp`.
 final timezoneProvider = Provider<String>((ref) => 'UTC');
@@ -63,6 +64,7 @@ abstract class PollingNotifier<T> extends AsyncNotifier<Fetched<T>> {
   @override
   Future<Fetched<T>> build() async {
     final foreground = ref.watch(appForegroundProvider);
+    ref.watch(repositoryProvider); // rebuild when the data source changes
     ref.onDispose(() => _timer?.cancel());
     final result = await load(force: false);
     if (foreground) _schedule(result.data);

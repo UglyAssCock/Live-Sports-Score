@@ -14,8 +14,9 @@ import 'api_exception.dart';
 /// returns the provider's JSON envelope untouched:
 /// `{ get, parameters, errors, results, paging, response }`.
 class ApiClient {
-  ApiClient({Dio? dio, String? baseUrl})
+  ApiClient({Dio? dio, String? baseUrl, String apiKey = ''})
     : _baseUrl = baseUrl ?? Env.apiBaseUrl,
+      _apiKey = apiKey.trim(),
       _dio =
           dio ??
           Dio(
@@ -33,13 +34,33 @@ class ApiClient {
   final Dio _dio;
   final String _baseUrl;
 
+  /// The user's own API-Sports key, entered in Settings and stored only on the
+  /// device. Used (calling API-Sports directly) when no proxy is configured.
+  final String _apiKey;
+
+  /// Official API-Sports hosts, same mapping as backend/src/config.ts.
+  static const hosts = {
+    'football': 'v3.football.api-sports.io',
+    'basketball': 'v1.basketball.api-sports.io',
+    'hockey': 'v1.hockey.api-sports.io',
+    'baseball': 'v1.baseball.api-sports.io',
+    'american-football': 'v1.american-football.api-sports.io',
+    'rugby': 'v1.rugby.api-sports.io',
+    'volleyball': 'v1.volleyball.api-sports.io',
+    'handball': 'v1.handball.api-sports.io',
+    'formula-1': 'v1.formula-1.api-sports.io',
+    'mma': 'v1.mma.api-sports.io',
+  };
+
+  bool get usesProxy => _baseUrl.isNotEmpty;
+
   /// In-flight de-duplication: identical concurrent requests share one call.
   final Map<String, Future<List<dynamic>>> _inFlight = {};
 
   /// When the provider says we are rate limited, back off until this time.
   DateTime? _blockedUntil;
 
-  bool get isConfigured => _baseUrl.isNotEmpty;
+  bool get isConfigured => _baseUrl.isNotEmpty || _apiKey.isNotEmpty;
 
   Future<List<dynamic>> get(String sport, String path, [Map<String, Object?> query = const {}]) {
     if (!isConfigured) {
@@ -63,10 +84,19 @@ class ApiClient {
   }
 
   Future<List<dynamic>> _send(String sport, String path, Map<String, String> params) async {
-    final base = _baseUrl.endsWith('/') ? _baseUrl.substring(0, _baseUrl.length - 1) : _baseUrl;
-    final url = '$base/v1/$sport$path';
+    final String url;
+    Options? options;
+    if (usesProxy) {
+      final base = _baseUrl.endsWith('/') ? _baseUrl.substring(0, _baseUrl.length - 1) : _baseUrl;
+      url = '$base/v1/$sport$path';
+    } else {
+      final host = hosts[sport];
+      if (host == null) throw const AppException(AppErrorKind.provider, 'Sport not supported');
+      url = 'https://$host$path';
+      options = Options(headers: {'x-apisports-key': _apiKey});
+    }
     try {
-      final res = await _dio.get<dynamic>(url, queryParameters: params);
+      final res = await _dio.get<dynamic>(url, queryParameters: params, options: options);
       final body = res.data;
       if (body is! Map) throw const AppException(AppErrorKind.server, 'Malformed response');
       _throwOnProviderErrors(body['errors']);
