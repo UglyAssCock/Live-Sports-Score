@@ -28,14 +28,17 @@ void main() {
   testWidgets('selecting another day requests that day', (tester) async {
     final app = await pumpApp(tester);
     final before = app.repo.requestedDays.length;
-    await tester.tap(find.byTooltip('Next week'));
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Tomorrow ${tomorrow.day}'),
+    );
     await settle(tester);
     expect(app.repo.requestedDays.length, greaterThan(before));
     final today = DateTime.now();
     final last = app.repo.requestedDays.last;
     expect(
       DateTime(last.year, last.month, last.day).difference(DateTime(today.year, today.month, today.day)).inDays,
-      7,
+      1,
     );
   });
 

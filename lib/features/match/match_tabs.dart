@@ -858,20 +858,16 @@ class _Pitch extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Color.alphaBlend(sc.accent.withValues(alpha: 0.10), sc.glass),
-                    Color.alphaBlend(const Color(0x22F472B6), sc.glass),
-                    Color.alphaBlend(sc.accent.withValues(alpha: 0.14), sc.glass),
-                  ],
+                  colors: context.isDark
+                      ? const [Color(0xFF0F2A1E), Color(0xFF143826), Color(0xFF0F2A1E)]
+                      : const [Color(0xFF2E7D4F), Color(0xFF379159), Color(0xFF2E7D4F)],
                 ),
-                border: Border.all(color: sc.glassBorder, width: 1.2),
                 borderRadius: BorderRadius.circular(14),
+                boxShadow: [BoxShadow(color: sc.accent.withValues(alpha: 0.10), blurRadius: 24)],
               ),
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: CustomPaint(painter: _PitchPainter(context.isDark ? const Color(0x33FFFFFF) : Colors.white)),
-                  ),
+                  Positioned.fill(child: CustomPaint(painter: _PitchPainter(const Color(0x59FFFFFF)))),
                   Positioned(left: 10, top: 8, child: _FormationTag(lu: home)),
                   Positioned(left: 10, bottom: 8, child: _FormationTag(lu: away)),
                   ...children,
@@ -909,7 +905,7 @@ class _PitchPlayer extends StatelessWidget {
     final p = player;
     final sc = context.sc;
     final shortName = p.name.contains(' ') ? p.name.split(' ').last : p.name;
-    final ring = home ? sc.accent : const Color(0xFFF472B6);
+    final ring = home ? sc.accent : const Color(0xFFFFB547);
     final number = Text(
       p.number?.toString() ?? '',
       style: const TextStyle(
@@ -957,14 +953,15 @@ class _PitchPlayer extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            [?p.number?.toString(), shortName].join(' ').toUpperCase(),
+            shortName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: context.tt.labelSmall!.copyWith(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
-              color: context.tt.bodyMedium!.color,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              shadows: [Shadow(blurRadius: 4)],
             ),
           ),
         ],
@@ -979,6 +976,10 @@ class _PitchPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final stripe = Paint()..color = const Color(0x0DFFFFFF);
+    for (var i = 0; i < 12; i += 2) {
+      canvas.drawRect(Rect.fromLTWH(0, size.height * i / 12, size.width, size.height / 12), stripe);
+    }
     final line = Paint()
       ..color = lineColor
       ..style = PaintingStyle.stroke

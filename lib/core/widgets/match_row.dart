@@ -256,138 +256,8 @@ class _CardIcon extends StatelessWidget {
   );
 }
 
-/// Score or kick-off time in the centre of a match card ("0:4", "8:40 PM").
-class _CenterScore extends StatelessWidget {
-  const _CenterScore({required this.match, required this.size});
-  final MatchSummary match;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = match;
-    final color = context.tt.bodyMedium!.color;
-    if (!m.status.hasScore) {
-      return Consumer(
-        builder: (context, ref, _) => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            Fmt(context, ref.watch(settingsProvider)).time(m.kickoff),
-            style: TextStyle(
-              fontFamily: AppTheme.scoreFont,
-              fontSize: size * 0.62,
-              fontWeight: FontWeight.w500,
-              color: color,
-            ),
-          ),
-        ),
-      );
-    }
-    final style = TextStyle(
-      fontFamily: AppTheme.scoreFont,
-      fontSize: size,
-      height: 1.1,
-      fontWeight: FontWeight.w300,
-      color: color,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    Widget n(int? v) => AnimatedSwitcher(
-      duration: const Duration(milliseconds: 420),
-      transitionBuilder: (child, anim) => SlideTransition(
-        position: Tween(
-          begin: const Offset(0, -0.5),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
-        child: FadeTransition(opacity: anim, child: child),
-      ),
-      child: Text('${v ?? 0}', key: ValueKey(v), style: style),
-    );
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          n(m.homeScore),
-          Text(':', style: style),
-          n(m.awayScore),
-        ],
-      ),
-    );
-  }
-}
-
-class _TeamColumn extends ConsumerWidget {
-  const _TeamColumn({required this.team, required this.logo, this.caption, this.red = 0});
-  final TeamRef team;
-  final double logo;
-  final String? caption;
-  final int red;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final showCards = ref.watch(settingsProvider.select((s) => s.showCards));
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            TeamLogo(team.logo, size: logo),
-            if (showCards && red > 0)
-              PositionedDirectional(
-                end: -6,
-                top: -2,
-                child: Container(
-                  width: 11,
-                  height: 15,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: context.sc.redCard, borderRadius: BorderRadius.circular(2.5)),
-                  child: red > 1
-                      ? Text(
-                          '$red',
-                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
-                        )
-                      : null,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          team.name,
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
-          style: context.tt.labelLarge!.copyWith(fontWeight: FontWeight.w500, height: 1.2),
-        ),
-        if (caption != null) ...[
-          const SizedBox(height: 2),
-          Text(caption!, style: context.tt.labelSmall!.copyWith(color: context.sc.subtle)),
-        ],
-      ],
-    );
-  }
-}
-
-/// Status line under the score: live tag, minute, FT/AET/pens or the date.
-Widget _statusUnder(BuildContext context, WidgetRef ref, MatchSummary m, {bool showDate = true}) {
-  final l = context.l;
-  final sc = context.sc;
-  final fmt = Fmt(context, ref.watch(settingsProvider));
-  if (m.status.isLive) return LiveTag(label: statusLabel(l, m.status));
-  final parts = <String>[
-    if (m.status.isScheduled && showDate) '${fmt.weekdayShort(m.kickoff.toLocal())} ${fmt.dayMonth(m.kickoff)}',
-    if (!m.status.isScheduled) statusLabel(l, m.status),
-    if (m.penalties != null && m.status.wentToPenalties) '${l('penalties')} ${m.penalties!.home}-${m.penalties!.away}',
-  ];
-  return Text(
-    parts.join(' · '),
-    textAlign: TextAlign.center,
-    style: context.tt.labelSmall!.copyWith(color: sc.subtle),
-  );
-}
-
-/// Template-style match card: competition on top, teams left/right, big
-/// score or kick-off time in the middle.
+/// Ticket-shaped match card: teams and scores on the left, a perforated
+/// tear line, and a stub on the right with the time or live minute.
 class MatchCard extends ConsumerStatefulWidget {
   const MatchCard({super.key, required this.match, this.showLeague = true});
   final MatchSummary match;
@@ -411,81 +281,242 @@ class _MatchCardState extends ConsumerState<MatchCard> {
   Widget build(BuildContext context) {
     final m = widget.match;
     final sc = context.sc;
+    final l = context.l;
+    final settings = ref.watch(settingsProvider);
+    final fmt = Fmt(context, settings);
     final fav = ref.watch(isFavouriteProvider((type: FavType.match, sport: m.sport, id: m.id)));
+    final live = m.status.isLive;
 
     if (m.away.name.isEmpty) {
-      // Single-entrant events (F1 sessions, …) use the compact row.
-      return GlassCard(
+      return Panel(
         padding: EdgeInsets.zero,
         child: MatchRow(match: m, showLeague: widget.showLeague),
       );
     }
 
-    Widget card = GlassCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      highlight: m.status.isLive,
-      onTap: () => context.push(matchRoute(m), extra: m),
-      child: Column(
+    final homeWin = m.home.winner == true || (m.status.isFinished && (m.homeScore ?? 0) > (m.awayScore ?? 0));
+    final awayWin = m.away.winner == true || (m.status.isFinished && (m.awayScore ?? 0) > (m.homeScore ?? 0));
+
+    Widget line(TeamRef t, int? score, int red, bool win, int? pen) {
+      final dim = m.status.isFinished && !win;
+      return Row(
         children: [
-          Row(
-            children: [
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  widget.showLeague ? [m.league.name, ?m.league.round].join(' · ') : (m.league.round ?? ''),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.tt.labelSmall!.copyWith(color: sc.muted),
-                ),
+          TeamLogo(t.logo, size: 24),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              t.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.tt.bodyMedium!.copyWith(
+                fontWeight: win ? FontWeight.w700 : FontWeight.w600,
+                color: dim ? sc.muted : null,
               ),
-              SizedBox(
-                width: 16,
-                child: fav ? const Icon(Icons.star_rounded, size: 15, color: Color(0xFFFFC53D)) : null,
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _TeamColumn(team: m.home, logo: 42, red: m.homeRed),
-              ),
-              SizedBox(
-                width: 112,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      height: 40,
-                      child: Center(child: _CenterScore(match: m, size: 32)),
+          if (settings.showCards && red > 0) ...[
+            Container(
+              width: 8,
+              height: 11,
+              margin: const EdgeInsetsDirectional.only(start: 6, end: 2),
+              decoration: BoxDecoration(color: sc.redCard, borderRadius: BorderRadius.circular(1.5)),
+            ),
+            if (red > 1) Text('$red', style: context.tt.labelSmall),
+          ],
+          if (pen != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 6),
+              child: Text('($pen)', style: context.tt.labelSmall),
+            ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 26,
+            child: m.status.hasScore
+                ? AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 400),
+                    transitionBuilder: (c, a) => SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, -0.6),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+                      child: FadeTransition(opacity: a, child: c),
                     ),
-                    const SizedBox(height: 6),
-                    _statusUnder(context, ref, m),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: _TeamColumn(team: m.away, logo: 42, red: m.awayRed),
-              ),
-            ],
+                    child: Text(
+                      '${score ?? 0}',
+                      key: ValueKey(score),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontFamily: AppTheme.scoreFont,
+                        fontSize: 22,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        color: live ? sc.accent : (dim ? sc.muted : context.tt.bodyMedium!.color),
+                      ),
+                    ),
+                  )
+                : null,
           ),
+        ],
+      );
+    }
+
+    final stub = SizedBox(
+      width: 74,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (live) ...[
+            LiveTag(label: statusLabel(l, m.status)),
+          ] else if (m.status.isScheduled) ...[
+            Text(
+              fmt.time(m.kickoff),
+              style: TextStyle(
+                fontFamily: AppTheme.scoreFont,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: context.tt.bodyMedium!.color,
+              ),
+            ),
+            Text(fmt.dayMonth(m.kickoff), style: context.tt.labelSmall),
+          ] else ...[
+            Text(statusLabel(l, m.status), style: context.tt.labelLarge!.copyWith(color: sc.muted)),
+            if (m.status.wentToPenalties) Text(l('penalties'), style: context.tt.labelSmall),
+          ],
+          if (fav) ...[const SizedBox(height: 4), const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFB547))],
         ],
       ),
     );
-    card = GestureDetector(onLongPress: () => ref.read(favouritesControllerProvider).toggleMatch(m), child: card);
+
+    Widget card = Pressable(
+      onTap: () => context.push(matchRoute(m), extra: m),
+      onLongPress: () => ref.read(favouritesControllerProvider).toggleMatch(m),
+      scale: 0.985,
+      child: CustomPaint(
+        painter: _TicketPainter(
+          fill: sc.glass,
+          border: live ? sc.accent.withValues(alpha: 0.45) : sc.glassBorder,
+          shadow: sc.shadow,
+          glow: live ? sc.accent.withValues(alpha: 0.12) : null,
+          perforation: sc.subtle.withValues(alpha: 0.6),
+          stubWidth: 74,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 0, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.showLeague) ...[
+                      Text(
+                        m.league.name.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.tt.labelSmall!.copyWith(letterSpacing: 0.8),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    line(m.home, m.homeScore, m.homeRed, homeWin, m.penalties?.home),
+                    const SizedBox(height: 8),
+                    line(m.away, m.awayScore, m.awayRed, awayWin, m.penalties?.away),
+                    if (live && m.status.elapsed != null) ...[
+                      const SizedBox(height: 10),
+                      MatchProgress(minute: m.status.elapsed!),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              stub,
+            ],
+          ),
+        ),
+      ),
+    );
     if (_flash == 0) return card;
     return card
         .animate(key: ValueKey(_flash))
-        .shake(hz: 3, rotation: 0.01, duration: 500.ms)
+        .shake(hz: 3, rotation: 0.008, duration: 500.ms)
         .tint(color: sc.accent.withValues(alpha: 0.25), duration: 300.ms)
         .then(delay: 900.ms)
         .tint(begin: 1, end: 0, color: sc.accent.withValues(alpha: 0.25), duration: 600.ms);
   }
 }
 
-/// Large featured card for the "Live now" carousel on Home.
+/// Draws the ticket: rounded body, half-circle notches top and bottom at the
+/// tear line, and a dashed perforation.
+class _TicketPainter extends CustomPainter {
+  _TicketPainter({
+    required this.fill,
+    required this.border,
+    required this.shadow,
+    required this.perforation,
+    required this.stubWidth,
+    required this.rtl,
+    this.glow,
+  });
+
+  final Color fill;
+  final Color border;
+  final Color shadow;
+  final Color perforation;
+  final Color? glow;
+  final double stubWidth;
+  final bool rtl;
+
+  Path _shape(Size size) {
+    const r = 14.0, notch = 7.0;
+    final x = rtl ? stubWidth : size.width - stubWidth;
+    final body = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(r)));
+    final holes = Path()
+      ..addOval(Rect.fromCircle(center: Offset(x, 0), radius: notch))
+      ..addOval(Rect.fromCircle(center: Offset(x, size.height), radius: notch));
+    return Path.combine(PathOperation.difference, body, holes);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _shape(size);
+    canvas.drawShadow(path, shadow, 6, false);
+    canvas.drawPath(path, Paint()..color = fill);
+    if (glow != null) {
+      final rect = Offset.zero & size;
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = RadialGradient(
+            center: Alignment(rtl ? -0.9 : 0.9, 0),
+            radius: 1.2,
+            colors: [glow!, glow!.withValues(alpha: 0)],
+          ).createShader(rect),
+      );
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    final x = rtl ? stubWidth : size.width - stubWidth;
+    final dash = Paint()
+      ..color = perforation
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (var y = 12.0; y < size.height - 10; y += 7) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + 3), dash);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TicketPainter old) =>
+      old.fill != fill || old.border != border || old.glow != glow || old.rtl != rtl || old.perforation != perforation;
+}
+
+/// Hero card for live matches: floodlit panel, big scoreboard digits and a
+/// glowing progress line.
 class FeaturedMatchCard extends ConsumerWidget {
   const FeaturedMatchCard({super.key, required this.match});
   final MatchSummary match;
@@ -494,67 +525,118 @@ class FeaturedMatchCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final m = match;
     final l = context.l;
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 14),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topCenter,
+    final sc = context.sc;
+    final showCards = ref.watch(settingsProvider.select((s) => s.showCards));
+
+    Widget team(TeamRef t, int red) => Expanded(
+      child: Column(
         children: [
-          GlassCard(
-            highlight: true,
-            padding: const EdgeInsets.fromLTRB(16, 26, 16, 26),
-            onTap: () => context.push(matchRoute(m), extra: m),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _TeamColumn(team: m.home, logo: 58, caption: l('atHome'), red: m.homeRed),
+          Container(
+            width: 64,
+            height: 64,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: sc.surfaceHigh,
+              border: Border.all(color: sc.glassBorder),
+              boxShadow: [BoxShadow(color: sc.accent.withValues(alpha: 0.12), blurRadius: 18)],
+            ),
+            child: TeamLogo(t.logo, size: 44),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
+              ),
+              if (showCards && red > 0)
+                Container(
+                  width: 8,
+                  height: 11,
+                  margin: const EdgeInsetsDirectional.only(start: 5),
+                  decoration: BoxDecoration(color: sc.redCard, borderRadius: BorderRadius.circular(1.5)),
                 ),
-                SizedBox(
-                  width: 120,
-                  child: Column(
-                    children: [
-                      Text(
-                        m.league.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.tt.labelSmall!.copyWith(color: context.sc.muted),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 56,
-                        child: Center(child: _CenterScore(match: m, size: 48)),
-                      ),
-                    ],
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final digits = TextStyle(
+      fontFamily: AppTheme.scoreFont,
+      fontSize: 50,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      color: context.tt.bodyMedium!.color,
+      shadows: [Shadow(color: sc.accent.withValues(alpha: 0.45), blurRadius: 18)],
+    );
+
+    return Panel(
+      lit: true,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      onTap: () => context.push(matchRoute(m), extra: m),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              NetImage(m.league.logo, size: 16, fallback: Icons.emoji_events_outlined),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  m.league.name.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.tt.labelSmall!.copyWith(letterSpacing: 0.8),
+                ),
+              ),
+              if (m.status.isLive) LiveTag(label: statusLabel(l, m.status)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              team(m.home, m.homeRed),
+              SizedBox(
+                width: 112,
+                height: 64,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${m.homeScore ?? 0}', style: digits),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            '–',
+                            style: digits.copyWith(color: sc.subtle, shadows: const []),
+                          ),
+                        ),
+                        Text('${m.awayScore ?? 0}', style: digits),
+                      ],
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: _TeamColumn(team: m.away, logo: 58, caption: l('away'), red: m.awayRed),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            top: -13,
-            child: m.status.isLive ? LiveTag(label: l('live')) : NotchTag(child: Text(l('upNext'))),
-          ),
-          Positioned(
-            bottom: -13,
-            child: NotchTag(
-              icon: Icons.schedule_rounded,
-              child: Text(
-                m.status.isLive || !m.status.isScheduled
-                    ? statusLabel(l, m.status)
-                    : Fmt(context, ref.watch(settingsProvider)).time(m.kickoff),
               ),
-            ),
+              team(m.away, m.awayRed),
+            ],
           ),
+          if (m.status.isLive && m.status.elapsed != null) ...[
+            const SizedBox(height: 14),
+            MatchProgress(minute: m.status.elapsed!),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Matches of one competition: a collapsible header followed by the cards.
+/// Matches of one competition: a header row followed by ticket cards (or a
+/// compact list when "compact cards" is on).
 class CompetitionMatchesCard extends ConsumerStatefulWidget {
   const CompetitionMatchesCard({
     super.key,
@@ -588,22 +670,12 @@ class _CompetitionMatchesCardState extends ConsumerState<CompetitionMatchesCard>
         Pressable(
           onTap: () => setState(() => _expanded = !_expanded),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(6, 10, 0, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(2, 12, 0, 8),
             child: Row(
               children: [
                 GestureDetector(
                   onTap: widget.onHeaderTap,
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: context.isDark ? sc.glass : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: sc.glassBorder),
-                    ),
-                    child: NetImage(lg.logo, size: 22, fallback: Icons.emoji_events_outlined),
-                  ),
+                  child: NetImage(lg.logo, size: 24, fallback: Icons.emoji_events_outlined),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -612,12 +684,7 @@ class _CompetitionMatchesCardState extends ConsumerState<CompetitionMatchesCard>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${lg.name} (${widget.matches.length})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.tt.titleSmall,
-                        ),
+                        Text(lg.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
                         if (lg.country != null)
                           Row(
                             children: [
@@ -629,11 +696,13 @@ class _CompetitionMatchesCardState extends ConsumerState<CompetitionMatchesCard>
                     ),
                   ),
                 ),
-                if (liveCount > 0) ...[
-                  const LiveDot(size: 6),
-                  Text('$liveCount', style: context.tt.labelMedium!.copyWith(color: sc.live)),
-                  const SizedBox(width: 6),
-                ],
+                if (liveCount > 0)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: LiveTag(label: '$liveCount'),
+                  )
+                else
+                  Text('${widget.matches.length}', style: context.tt.labelMedium!.copyWith(color: sc.subtle)),
                 AnimatedRotation(
                   turns: _expanded ? 0 : -0.25,
                   duration: const Duration(milliseconds: 200),
@@ -650,9 +719,8 @@ class _CompetitionMatchesCardState extends ConsumerState<CompetitionMatchesCard>
           child: !_expanded
               ? const SizedBox(width: double.infinity)
               : compact
-              ? GlassCard(
+              ? Panel(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  radius: 20,
                   child: Column(
                     children: [
                       for (final (i, m) in widget.matches.indexed) ...[
@@ -666,7 +734,7 @@ class _CompetitionMatchesCardState extends ConsumerState<CompetitionMatchesCard>
                   children: [
                     for (final m in widget.matches)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: MatchCard(key: ValueKey(m.id), match: m, showLeague: false),
                       ),
                   ],

@@ -6,56 +6,105 @@ import '../../app/theme/app_theme.dart';
 import '../../features/settings/app_settings.dart';
 import 'common.dart';
 
-/// Translucent rounded card with a bright hairline border and a soft shadow.
-class GlassCard extends StatelessWidget {
-  const GlassCard({
+/// Scorvia "stadium night" building blocks.
+///
+/// Panels are dark, slightly lifted slabs with a thin top highlight (like a
+/// lit stand roof); selection is shown with a floodlight-teal glow rather than
+/// filled pills.
+
+/// A raised panel. [lit] adds a floodlight beam from the top edge.
+class Panel extends StatelessWidget {
+  const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 24,
+    this.radius = 16,
     this.onTap,
-    this.highlight = false,
+    this.lit = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
   final VoidCallback? onTap;
-
-  /// Slightly tinted with the accent (e.g. the featured live match).
-  final bool highlight;
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
     final sc = context.sc;
+    final r = BorderRadius.circular(radius);
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: highlight
-              ? [sc.glass, Color.alphaBlend(sc.accent.withValues(alpha: 0.12), sc.glass)]
-              : [sc.glass, sc.glass.withValues(alpha: sc.glass.a * 0.75)],
-        ),
-        border: Border.all(color: sc.glassBorder, width: 1.2),
-        boxShadow: [BoxShadow(color: sc.shadow, blurRadius: 24, offset: const Offset(0, 10))],
+        borderRadius: r,
+        color: sc.glass,
+        border: Border.all(color: lit ? sc.accent.withValues(alpha: 0.35) : sc.glassBorder),
+        boxShadow: [
+          BoxShadow(color: sc.shadow, blurRadius: 18, offset: const Offset(0, 8)),
+          if (lit) BoxShadow(color: sc.accent.withValues(alpha: 0.10), blurRadius: 28, spreadRadius: -4),
+        ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: ClipRRect(
+        borderRadius: r,
+        child: CustomPaint(
+          painter: _RoofPainter(highlight: sc.accent, lit: lit, dark: context.isDark),
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
     );
     if (onTap == null) return box;
-    return Pressable(onTap: onTap, scale: 0.98, child: box);
+    return Pressable(onTap: onTap, scale: 0.985, child: box);
   }
 }
 
-/// White circular icon button (search, bell, back, menu…).
-class RoundIconButton extends StatelessWidget {
-  const RoundIconButton({
+class _RoofPainter extends CustomPainter {
+  _RoofPainter({required this.highlight, required this.lit, required this.dark});
+  final Color highlight;
+  final bool lit;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Thin highlight along the top edge.
+    final top = Rect.fromLTWH(0, 0, size.width, 1.2);
+    canvas.drawRect(
+      top,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: dark ? 0.10 : 0.8),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(top),
+    );
+    if (!lit) return;
+    final beam = Rect.fromLTWH(0, 0, size.width, size.height * 0.9);
+    canvas.drawRect(
+      beam,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, -1.4),
+          radius: 1.0,
+          colors: [
+            highlight.withValues(alpha: dark ? 0.22 : 0.14),
+            highlight.withValues(alpha: 0),
+          ],
+        ).createShader(beam),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RoofPainter old) => old.highlight != highlight || old.lit != lit || old.dark != dark;
+}
+
+/// Compact icon button on a rounded-square tile.
+class IconTile extends StatelessWidget {
+  const IconTile({
     super.key,
     required this.icon,
     required this.onPressed,
     this.tooltip,
-    this.size = 46,
+    this.size = 42,
     this.badge = false,
     this.color,
   });
@@ -70,7 +119,6 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sc = context.sc;
-    final fill = context.isDark ? sc.glass : Colors.white;
     Widget b = Pressable(
       onTap: onPressed,
       scale: 0.9,
@@ -78,26 +126,25 @@ class RoundIconButton extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: fill,
-          shape: BoxShape.circle,
+          color: sc.glass,
+          borderRadius: BorderRadius.circular(size * 0.3),
           border: Border.all(color: sc.glassBorder),
-          boxShadow: [BoxShadow(color: sc.shadow, blurRadius: 14, offset: const Offset(0, 4))],
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(icon, size: size * 0.46, color: color ?? context.tt.bodyMedium!.color),
+            Icon(icon, size: size * 0.5, color: color ?? context.tt.bodyMedium!.color),
             if (badge)
               Positioned(
-                top: size * 0.24,
-                right: size * 0.26,
+                top: size * 0.2,
+                right: size * 0.22,
                 child: Container(
-                  width: 8,
-                  height: 8,
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
-                    color: sc.live,
+                    color: sc.accent,
                     shape: BoxShape.circle,
-                    border: Border.all(color: fill, width: 1.5),
+                    boxShadow: [BoxShadow(color: sc.accent, blurRadius: 6)],
                   ),
                 ),
               ),
@@ -110,9 +157,10 @@ class RoundIconButton extends StatelessWidget {
   }
 }
 
-/// Pill chip; the selected one is filled with the accent gradient.
-class PillChip extends ConsumerWidget {
-  const PillChip({super.key, required this.label, required this.selected, required this.onTap, this.leading});
+/// Selectable chip: outlined; when selected it gets an accent outline, tinted
+/// fill and a glowing bar underneath.
+class SegChip extends ConsumerWidget {
+  const SegChip({super.key, required this.label, required this.selected, required this.onTap, this.leading});
 
   final String label;
   final bool selected;
@@ -122,6 +170,7 @@ class PillChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sc = context.sc;
+    final fg = selected ? sc.accent : context.tt.bodyMedium!.color!;
     return Semantics(
       selected: selected,
       button: true,
@@ -130,18 +179,17 @@ class PillChip extends ConsumerWidget {
           if (ref.read(settingsProvider).haptics) HapticFeedback.selectionClick();
           onTap();
         },
-        scale: 0.94,
+        scale: 0.95,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(100),
-            color: selected ? null : (context.isDark ? sc.glass : Colors.white.withValues(alpha: 0.85)),
-            gradient: selected ? LinearGradient(colors: sc.gradient) : null,
-            border: Border.all(color: selected ? Colors.transparent : sc.glassBorder),
+            borderRadius: BorderRadius.circular(10),
+            color: selected ? sc.accent.withValues(alpha: context.isDark ? 0.12 : 0.10) : sc.glass,
+            border: Border.all(color: selected ? sc.accent.withValues(alpha: 0.7) : sc.glassBorder),
             boxShadow: selected
-                ? [BoxShadow(color: sc.accent.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))]
+                ? [BoxShadow(color: sc.accent.withValues(alpha: 0.25), blurRadius: 14, spreadRadius: -2)]
                 : null,
           ),
           child: Row(
@@ -149,7 +197,7 @@ class PillChip extends ConsumerWidget {
             children: [
               if (leading != null) ...[
                 IconTheme.merge(
-                  data: IconThemeData(size: 17, color: selected ? sc.onAccent : sc.muted),
+                  data: IconThemeData(size: 17, color: selected ? sc.accent : sc.muted),
                   child: leading!,
                 ),
                 const SizedBox(width: 7),
@@ -157,8 +205,8 @@ class PillChip extends ConsumerWidget {
               Text(
                 label,
                 style: context.tt.labelLarge!.copyWith(
-                  color: selected ? sc.onAccent : context.tt.bodyMedium!.color,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],
@@ -169,96 +217,174 @@ class PillChip extends ConsumerWidget {
   }
 }
 
-/// Horizontal list of [PillChip]s.
-class PillBar extends StatelessWidget {
-  const PillBar({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: 20)});
+/// Horizontal rail of [SegChip]s.
+class ChipRail extends StatelessWidget {
+  const ChipRail({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: 16)});
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 64,
+    height: 56,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: padding.add(const EdgeInsets.symmetric(vertical: 8)),
       clipBehavior: Clip.none,
       itemCount: children.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 10),
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (_, i) => Center(child: children[i]),
     ),
   );
 }
 
-/// Small white tab ("● Live", "40'") that sits on the edge of a card.
-class NotchTag extends StatelessWidget {
-  const NotchTag({super.key, required this.child, this.icon, this.iconColor});
+/// Small rectangular tag with an optional icon.
+class Tag extends StatelessWidget {
+  const Tag({super.key, required this.child, this.icon, this.color});
   final Widget child;
   final IconData? icon;
-  final Color? iconColor;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final sc = context.sc;
+    final c = color ?? sc.muted;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: context.isDark ? sc.surfaceHigh : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: sc.glassBorder),
-        boxShadow: [BoxShadow(color: sc.shadow, blurRadius: 10, offset: const Offset(0, 3))],
+        color: c.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: c.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: iconColor ?? sc.muted), const SizedBox(width: 5)],
-          DefaultTextStyle.merge(style: context.tt.labelMedium, child: child),
+          if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 4)],
+          DefaultTextStyle.merge(
+            style: context.tt.labelMedium!.copyWith(color: c, letterSpacing: 0.4),
+            child: child,
+          ),
         ],
       ),
     );
   }
 }
 
-/// "● Live" tag with a pulsing red dot.
+/// Glowing live tag: pulsing dot plus minute.
 class LiveTag extends StatelessWidget {
   const LiveTag({super.key, required this.label});
   final String label;
 
   @override
-  Widget build(BuildContext context) => NotchTag(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const LiveDot(size: 7),
-        const SizedBox(width: 2),
-        Text(
-          label,
-          style: TextStyle(color: context.sc.live, fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final live = context.sc.live;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: live.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: [BoxShadow(color: live.withValues(alpha: 0.30), blurRadius: 10, spreadRadius: -2)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const LiveDot(size: 6),
+          const SizedBox(width: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTheme.scoreFont,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: live,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Section title with an optional "See all" action, as in the reference design.
-class GlassSectionTitle extends StatelessWidget {
-  const GlassSectionTitle(this.title, {super.key, this.action, this.onAction});
+/// Section title: small accent bar, uppercase label and optional action.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.title, {super.key, this.action, this.onAction, this.trailing});
   final String title;
   final String? action;
   final VoidCallback? onAction;
+  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 18, 14, 8),
-    child: Row(
-      children: [
-        Expanded(child: Text(title, style: context.tt.titleLarge)),
-        if (action != null)
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(foregroundColor: context.sc.muted),
-            child: Text(action!, style: context.tt.labelMedium!.copyWith(color: context.sc.muted)),
+  Widget build(BuildContext context) {
+    final sc = context.sc;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 16,
+            decoration: BoxDecoration(
+              color: sc.accent,
+              borderRadius: BorderRadius.circular(2),
+              boxShadow: [BoxShadow(color: sc.accent.withValues(alpha: 0.6), blurRadius: 6)],
+            ),
           ),
-      ],
-    ),
-  );
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title.toUpperCase(),
+              style: context.tt.labelLarge!.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700),
+            ),
+          ),
+          ?trailing,
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              child: Text(action!, style: context.tt.labelMedium!.copyWith(color: sc.accent)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thin match-progress bar (0–90+ minutes) with a glowing head.
+class MatchProgress extends StatelessWidget {
+  const MatchProgress({super.key, required this.minute, this.total = 90});
+  final int minute;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final sc = context.sc;
+    final t = (minute / total).clamp(0.0, 1.0);
+    return LayoutBuilder(
+      builder: (context, c) => SizedBox(
+        height: 6,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(
+              height: 2,
+              decoration: BoxDecoration(color: sc.outline, borderRadius: BorderRadius.circular(1)),
+            ),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: t),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => Container(
+                width: c.maxWidth * v,
+                height: 2,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [sc.live.withValues(alpha: 0.2), sc.live]),
+                  borderRadius: BorderRadius.circular(1),
+                  boxShadow: [BoxShadow(color: sc.live.withValues(alpha: 0.6), blurRadius: 6)],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

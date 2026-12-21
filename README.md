@@ -226,4 +226,4 @@ Cost notes:
   - Clear cache and history, rate the app ("تقييم التطبيق", Play Store), privacy, terms and ad privacy.
 - **Onboarding**: animated and skippable on first launch, replayable from Settings.
 
-Fonts: Poppins and Tajawal, licensed under the SIL Open Font License (`assets/fonts/OFL-*.txt`).
+Fonts: Titillium Web, Rajdhani and Tajawal, licensed under the SIL Open Font License (`assets/fonts/OFL-*.txt`).

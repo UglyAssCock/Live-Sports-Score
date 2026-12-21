@@ -87,14 +87,14 @@ class MatchScreen extends ConsumerWidget {
               handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
               sliver: SliverAppBar(
                 pinned: true,
-                expandedHeight: 318,
+                expandedHeight: 330,
                 forceElevated: inner,
                 backgroundColor: inner ? context.sc.background.withValues(alpha: 0.96) : Colors.transparent,
                 leadingWidth: 68,
                 leading: Center(
-                  child: RoundIconButton(
+                  child: IconTile(
                     icon: Icons.arrow_back_rounded,
-                    size: 44,
+                    size: 42,
                     tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: () => Navigator.maybePop(context),
                   ),
@@ -108,22 +108,7 @@ class MatchScreen extends ConsumerWidget {
                   collapseMode: CollapseMode.parallax,
                   background: _Scoreboard(summary: summary, refreshing: async.isLoading && async.hasValue),
                 ),
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(66),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                    child: Container(
-                      height: 52,
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: context.isDark ? context.sc.glass : Colors.white.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: context.sc.glassBorder),
-                      ),
-                      child: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1, height: 42)]),
-                    ),
-                  ),
-                ),
+                bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1, height: 46)]),
               ),
             ),
           ],
@@ -182,10 +167,13 @@ class _MatchActions extends ConsumerWidget {
     return IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
-          backgroundColor: context.isDark ? sc.glass : Colors.white,
+          backgroundColor: sc.glass,
           fixedSize: const Size(44, 44),
           minimumSize: const Size(44, 44),
-          shape: CircleBorder(side: BorderSide(color: sc.glassBorder)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+            side: BorderSide(color: sc.glassBorder),
+          ),
           elevation: 0,
         ),
       ),
@@ -295,21 +283,28 @@ class _Scoreboard extends ConsumerWidget {
     final l = context.l;
     final sc = context.sc;
     final fmt = Fmt(context, ref.watch(settingsProvider));
-    final top = MediaQuery.paddingOf(context).top + kToolbarHeight - 8;
+    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final agg = ref.watch(aggregateProvider(m)).value;
     final teamPages = m.sport.capabilities.teamProfiles;
 
-    Widget team(TeamRef t, String hero, String caption) => Expanded(
+    Widget team(TeamRef t, String hero) => Expanded(
       child: Pressable(
         onTap: teamPages && t.id != 0 ? () => context.push('/team/${t.id}', extra: t) : null,
         child: Column(
           children: [
-            TeamLogo(
-              t.logo,
-              size: 58,
-              heroTag: hero,
+            Container(
+              width: 76,
+              height: 76,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: sc.surfaceHigh,
+                border: Border.all(color: sc.glassBorder),
+                boxShadow: [BoxShadow(color: sc.accent.withValues(alpha: 0.14), blurRadius: 22)],
+              ),
+              child: TeamLogo(t.logo, size: 52, heroTag: hero),
             ).animate().scaleXY(begin: 0.8, duration: 450.ms, curve: Curves.easeOutBack),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               t.name,
               maxLines: 2,
@@ -317,23 +312,21 @@ class _Scoreboard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: context.tt.titleSmall,
             ),
-            const SizedBox(height: 2),
-            Text(caption, style: context.tt.labelSmall!.copyWith(color: sc.subtle)),
           ],
         ),
       ),
     );
 
-    final scoreStyle = TextStyle(
+    final digits = TextStyle(
       fontFamily: AppTheme.scoreFont,
-      fontSize: 50,
-      height: 1.05,
-      fontWeight: FontWeight.w300,
+      fontSize: 58,
+      height: 1,
+      fontWeight: FontWeight.w700,
       color: context.tt.titleLarge!.color,
+      shadows: [Shadow(color: sc.accent.withValues(alpha: 0.5), blurRadius: 22)],
     );
 
     final single = m.away.name.isEmpty;
-
     final extra = <String>[
       if (m.penalties != null && m.status.wentToPenalties)
         '${l('penalties')} ${m.penalties!.home}-${m.penalties!.away}',
@@ -343,63 +336,8 @@ class _Scoreboard extends ConsumerWidget {
       if (!m.status.hasScore) fmt.relativeDay(m.kickoff.toLocal()),
     ];
 
-    final card = GlassCard(
-      highlight: m.status.isLive,
-      padding: const EdgeInsets.fromLTRB(14, 26, 14, 26),
-      child: single
-          ? Column(
-              children: [
-                Text(m.title ?? m.league.name, style: context.tt.headlineSmall, textAlign: TextAlign.center),
-                const SizedBox(height: 6),
-                Text(m.home.name, style: context.tt.bodyMedium),
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                team(m.home, 'logo-${m.id}-h', l('atHome')),
-                SizedBox(
-                  width: 128,
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 8),
-                      if (m.status.hasScore)
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _AnimatedScore(value: m.homeScore ?? 0, style: scoreStyle),
-                              Text(':', style: scoreStyle),
-                              _AnimatedScore(value: m.awayScore ?? 0, style: scoreStyle),
-                            ],
-                          ),
-                        )
-                      else
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            fmt.time(m.kickoff),
-                            style: scoreStyle.copyWith(fontSize: 34, fontWeight: FontWeight.w500),
-                          ),
-                        ),
-                      const SizedBox(height: 6),
-                      for (final e in extra)
-                        Text(
-                          e,
-                          textAlign: TextAlign.center,
-                          style: context.tt.labelSmall!.copyWith(color: sc.muted),
-                        ),
-                    ],
-                  ),
-                ),
-                team(m.away, 'logo-${m.id}-a', l('away')),
-              ],
-            ),
-    );
-
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, top + 2, 20, 70),
+      padding: EdgeInsets.fromLTRB(16, top, 16, 60),
       child: Column(
         children: [
           Pressable(
@@ -413,28 +351,78 @@ class _Scoreboard extends ConsumerWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    [m.league.name, if (m.league.round != null) m.league.round].join(' · '),
+                    [m.league.name, if (m.league.round != null) m.league.round].join(' · ').toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.tt.labelMedium!.copyWith(color: sc.muted),
+                    style: context.tt.labelSmall!.copyWith(letterSpacing: 0.8),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Expanded(
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.topCenter,
-              children: [
-                Positioned.fill(
-                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: card),
-                ),
-                Positioned(top: -13, child: _StatusPill(summary: m)),
-              ],
-            ),
+            child: single
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(m.title ?? m.league.name, style: context.tt.headlineSmall, textAlign: TextAlign.center),
+                      const SizedBox(height: 6),
+                      Text(m.home.name, style: context.tt.bodyMedium),
+                      const SizedBox(height: 10),
+                      _StatusPill(summary: m),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      team(m.home, 'logo-${m.id}-h'),
+                      SizedBox(
+                        width: 130,
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              height: 64,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: m.status.hasScore
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _AnimatedScore(value: m.homeScore ?? 0, style: digits),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            child: Text(
+                                              '–',
+                                              style: digits.copyWith(color: sc.subtle, shadows: const []),
+                                            ),
+                                          ),
+                                          _AnimatedScore(value: m.awayScore ?? 0, style: digits),
+                                        ],
+                                      )
+                                    : Text(fmt.time(m.kickoff), style: digits.copyWith(fontSize: 42)),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            _StatusPill(summary: m),
+                            for (final e in extra)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(e, textAlign: TextAlign.center, style: context.tt.labelSmall),
+                              ),
+                          ],
+                        ),
+                      ),
+                      team(m.away, 'logo-${m.id}-a'),
+                    ],
+                  ),
           ),
+          if (m.status.isLive && m.status.elapsed != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: MatchProgress(minute: m.status.elapsed!),
+            ),
           AnimatedOpacity(
             opacity: refreshing ? 1 : 0,
             duration: const Duration(milliseconds: 200),
@@ -454,28 +442,14 @@ class _StatusPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = summary.status;
     final l = context.l;
-    if (s.isLive) {
-      return NotchTag(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const LiveDot(size: 7),
-            const SizedBox(width: 2),
-            Text(
-              '${l('live')} · ${statusLabel(l, s)}',
-              style: TextStyle(color: context.sc.live, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-      );
-    }
+    if (s.isLive) return LiveTag(label: statusLabel(l, s));
     if (s.isScheduled) {
-      return NotchTag(
+      return Tag(
         icon: Icons.schedule_rounded,
         child: Text(Fmt(context, ref.watch(settingsProvider)).dateTime(summary.kickoff)),
       );
     }
-    return NotchTag(icon: Icons.sports_score_rounded, child: Text(statusLabel(l, s)));
+    return Tag(child: Text(statusLabel(l, s)));
   }
 }
 

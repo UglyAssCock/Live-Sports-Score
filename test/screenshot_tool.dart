@@ -17,9 +17,8 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 
-  await load('Poppins', [
-    for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Poppins-$w.ttf',
-  ]);
+  await load('Titillium', [for (final w in ['Light', 'Regular', 'SemiBold', 'Bold']) 'assets/fonts/TitilliumWeb-$w.ttf']);
+  await load('Rajdhani', [for (final w in ['Medium', 'SemiBold', 'Bold']) 'assets/fonts/Rajdhani-$w.ttf']);
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter-dl/flutter';
   await load('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
 }

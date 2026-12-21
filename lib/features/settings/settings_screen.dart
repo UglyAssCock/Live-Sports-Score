@@ -78,7 +78,7 @@ class SettingsScreen extends ConsumerWidget {
                   (ThemeMode.light, Icons.light_mode_rounded, l('themeLight')),
                   (ThemeMode.dark, Icons.dark_mode_rounded, l('themeDark')),
                 ])
-                  PillChip(
+                  SegChip(
                     selected: s.themeMode == mode,
                     leading: Icon(icon),
                     label: label,

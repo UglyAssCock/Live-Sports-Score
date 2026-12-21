@@ -133,11 +133,11 @@ class _SportChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l;
     final sports = Sport.values.where((s) => s.available && (s == Sport.football || s.isTeamGame)).toList();
-    return PillBar(
+    return ChipRail(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: [
         for (final s in sports)
-          PillChip(
+          SegChip(
             selected: s == selected,
             leading: Icon(s.icon),
             label: l.sport(s),

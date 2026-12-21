@@ -142,7 +142,8 @@ class _BackdropPageTransitions extends PageTransitionsBuilder {
   ) => _inner.buildTransitions(route, context, animation, secondaryAnimation, AppBackdrop(child: child));
 }
 
-/// Soft lavender background with blurred colour blobs.
+/// Night-stadium backdrop: dark concrete with two floodlight beams falling
+/// from the top corners and a faint halfway line.
 class AppBackdrop extends StatelessWidget {
   const AppBackdrop({super.key, required this.child});
   final Widget child;
@@ -152,59 +153,81 @@ class AppBackdrop extends StatelessWidget {
     final sc = context.sc;
     return DecoratedBox(
       decoration: BoxDecoration(color: sc.background),
-      child: CustomPaint(painter: _BlobPainter(sc.blobs), child: child),
+      child: CustomPaint(painter: _FloodlightPainter(sc.blobs, sc.outline), child: child),
     );
   }
 }
 
-class _BlobPainter extends CustomPainter {
-  _BlobPainter(this.colors);
+class _FloodlightPainter extends CustomPainter {
+  _FloodlightPainter(this.colors, this.line);
   final List<Color> colors;
+  final Color line;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const spots = [(0.95, 0.08, 0.75), (0.0, 0.42, 0.7), (0.85, 0.78, 0.8)];
-    for (var i = 0; i < spots.length && i < colors.length; i++) {
-      final (x, y, r) = spots[i];
-      final c = Offset(size.width * x, size.height * y);
-      final radius = size.width * r;
-      canvas.drawCircle(
-        c,
-        radius,
+    final w = size.width, h = size.height;
+    // Beams: a soft cone from each top corner towards the centre.
+    for (final (i, fromLeft) in [(0, true), (1, false)]) {
+      final c = colors[i % colors.length];
+      final origin = Offset(fromLeft ? -w * 0.05 : w * 1.05, -h * 0.02);
+      final path = Path()
+        ..moveTo(origin.dx, origin.dy)
+        ..lineTo(fromLeft ? w * 0.35 : w * 1.25, h * 0.55)
+        ..lineTo(fromLeft ? -w * 0.25 : w * 0.65, h * 0.55)
+        ..close();
+      canvas.drawPath(
+        path,
         Paint()
-          ..shader = RadialGradient(colors: [colors[i], colors[i].withValues(alpha: 0)])
-              .createShader(Rect.fromCircle(center: c, radius: radius)),
+          ..shader = RadialGradient(
+            center: Alignment(fromLeft ? -1.1 : 1.1, -1.05),
+            radius: 1.1,
+            colors: [c, c.withValues(alpha: 0)],
+          ).createShader(Offset.zero & size),
       );
+      // Lamp glow.
+      canvas.drawCircle(
+        origin,
+        w * 0.42,
+        Paint()
+          ..shader = RadialGradient(colors: [c, c.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: origin, radius: w * 0.42)),
+      );
+    }
+    // Pitch glow at the bottom.
+    if (colors.length > 2) {
+      final c = colors[2];
+      final rect = Rect.fromLTWH(-w * 0.2, h * 0.72, w * 1.4, h * 0.6);
+      canvas.drawOval(rect, Paint()..shader = RadialGradient(colors: [c, c.withValues(alpha: 0)]).createShader(rect));
     }
   }
 
   @override
-  bool shouldRepaint(_BlobPainter old) => old.colors != colors;
+  bool shouldRepaint(_FloodlightPainter old) => old.colors != colors || old.line != line;
 }
 
 abstract final class AppTheme {
-  /// Light, airy numerals for scores (as in "0:4").
-  static const scoreFont = 'Poppins';
+  /// Condensed scoreboard numerals.
+  static const scoreFont = 'Rajdhani';
 
   static ThemeData build(Brightness b, Accent accent, {required bool arabic}) {
     final dark = b == Brightness.dark;
-    final bg = dark ? const Color(0xFF110D1D) : const Color(0xFFF4F0FB);
-    final surface = dark ? const Color(0xFF1C162C) : const Color(0xFFFFFFFF);
-    final surfaceHigh = dark ? const Color(0xFF261F3A) : const Color(0xFFF1EBFB);
-    final outline = dark ? const Color(0x1FFFFFFF) : const Color(0xFFE8E0F5);
-    final text = dark ? const Color(0xFFF3EFFB) : const Color(0xFF1C1530);
-    final muted = dark ? const Color(0xFFA9A1C2) : const Color(0xFF6E6787);
-    final subtle = dark ? const Color(0xFF746C8F) : const Color(0xFFA39CB9);
-    final glass = dark ? const Color(0x14FFFFFF) : const Color(0x9EFFFFFF);
-    final glassBorder = dark ? const Color(0x1FFFFFFF) : const Color(0xE6FFFFFF);
-    final ink = dark ? const Color(0xFFF3EFFB) : const Color(0xFF16121F);
-    final onInk = dark ? const Color(0xFF16121F) : Colors.white;
+    final bg = dark ? const Color(0xFF080C11) : const Color(0xFFEDF1F3);
+    final surface = dark ? const Color(0xFF111820) : const Color(0xFFFFFFFF);
+    final surfaceHigh = dark ? const Color(0xFF18212B) : const Color(0xFFE4EAEE);
+    final outline = dark ? const Color(0xFF1F2A35) : const Color(0xFFD9E1E6);
+    final text = dark ? const Color(0xFFEAF1F4) : const Color(0xFF0E161D);
+    final muted = dark ? const Color(0xFF8B9AA6) : const Color(0xFF586874);
+    final subtle = dark ? const Color(0xFF5A6875) : const Color(0xFF93A1AB);
+    final glass = dark ? const Color(0xE6111820) : const Color(0xF2FFFFFF);
+    final glassBorder = dark ? const Color(0xFF1F2A35) : const Color(0xFFDCE3E8);
+    final ink = dark ? const Color(0xFF0D1319) : Colors.white;
+    final onInk = text;
     final acc = accent.forBrightness(b);
     final grad = accent.gradient(b);
-    const onAcc = Colors.white;
+    final onAcc = ThemeData.estimateBrightnessForColor(acc) == Brightness.dark ? Colors.white : const Color(0xFF041513);
     final blobs = dark
-        ? [acc.withValues(alpha: 0.28), const Color(0x66A3307A), acc.withValues(alpha: 0.20)]
-        : [const Color(0xFFF7CFEF), acc.withValues(alpha: 0.30), const Color(0xFFE4D3FF)];
+        ? [acc.withValues(alpha: 0.16), const Color(0x14E8F4FF), acc.withValues(alpha: 0.06)]
+        : [acc.withValues(alpha: 0.12), const Color(0x22BFD9E6), acc.withValues(alpha: 0.05)];
 
     final scheme = ColorScheme(
       brightness: b,
@@ -226,27 +249,28 @@ abstract final class AppTheme {
       outlineVariant: outline,
     );
 
-    final family = arabic ? 'Tajawal' : 'Poppins';
-    final fallback = arabic ? const ['Poppins'] : const ['Tajawal'];
+    final family = arabic ? 'Tajawal' : 'Titillium';
+    final fallback = arabic ? const ['Titillium'] : const ['Tajawal'];
     final base = Typography.material2021(platform: TargetPlatform.android).englishLike
         .apply(fontFamily: family, bodyColor: text, displayColor: text);
     TextStyle s(TextStyle? t, double size, FontWeight w, {double? h, double ls = 0}) =>
         t!.copyWith(fontSize: size, fontWeight: w, height: h, letterSpacing: ls, fontFamilyFallback: fallback);
     final textTheme = base.copyWith(
-      displaySmall: s(base.displaySmall, 34, FontWeight.w600, h: 1.15),
-      headlineMedium: s(base.headlineMedium, 26, FontWeight.w600, h: 1.2),
-      headlineSmall: s(base.headlineSmall, 22, FontWeight.w600, h: 1.25),
-      titleLarge: s(base.titleLarge, 18, FontWeight.w600, h: 1.3),
-      titleMedium: s(base.titleMedium, 15, FontWeight.w500, h: 1.3),
-      titleSmall: s(base.titleSmall, 13.5, FontWeight.w500, h: 1.3),
-      bodyLarge: s(base.bodyLarge, 14.5, FontWeight.w400, h: 1.45),
-      bodyMedium: s(base.bodyMedium, 13.5, FontWeight.w400, h: 1.4),
-      bodySmall: s(base.bodySmall?.copyWith(color: muted), 11.5, FontWeight.w400, h: 1.35),
-      labelLarge: s(base.labelLarge, 13.5, FontWeight.w500),
-      labelMedium: s(base.labelMedium, 12, FontWeight.w500),
-      labelSmall: s(base.labelSmall?.copyWith(color: muted), 10.5, FontWeight.w500, ls: 0.1),
+      displaySmall: s(base.displaySmall, 36, FontWeight.w700, h: 1.1),
+      headlineMedium: s(base.headlineMedium, 28, FontWeight.w700, h: 1.15),
+      headlineSmall: s(base.headlineSmall, 23, FontWeight.w700, h: 1.2),
+      titleLarge: s(base.titleLarge, 20, FontWeight.w700, h: 1.25),
+      titleMedium: s(base.titleMedium, 16, FontWeight.w600, h: 1.3),
+      titleSmall: s(base.titleSmall, 14.5, FontWeight.w600, h: 1.3),
+      bodyLarge: s(base.bodyLarge, 15.5, FontWeight.w400, h: 1.45),
+      bodyMedium: s(base.bodyMedium, 14.5, FontWeight.w400, h: 1.4),
+      bodySmall: s(base.bodySmall?.copyWith(color: muted), 12.5, FontWeight.w400, h: 1.35),
+      labelLarge: s(base.labelLarge, 14.5, FontWeight.w600),
+      labelMedium: s(base.labelMedium, 13, FontWeight.w600),
+      labelSmall: s(base.labelSmall?.copyWith(color: muted), 11, FontWeight.w600, ls: 0.6),
     );
-    final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(100));
+
+    final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
 
     return ThemeData(
       useMaterial3: true,
@@ -278,7 +302,7 @@ abstract final class AppTheme {
         clipBehavior: Clip.antiAlias,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: glassBorder),
         ),
       ),
@@ -293,19 +317,18 @@ abstract final class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: onAcc,
+        labelColor: text,
         unselectedLabelColor: muted,
-        labelStyle: textTheme.labelLarge,
-        unselectedLabelStyle: textTheme.labelLarge,
-        indicator: ShapeDecoration(
-          shape: pill,
-          gradient: LinearGradient(colors: grad),
+        labelStyle: textTheme.titleSmall,
+        unselectedLabelStyle: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w400),
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: acc, width: 3),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
         ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: outline,
         tabAlignment: TabAlignment.start,
-        labelPadding: const EdgeInsets.symmetric(horizontal: 20),
-        splashBorderRadius: BorderRadius.circular(100),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 16),
         overlayColor: WidgetStateProperty.all(acc.withValues(alpha: 0.08)),
       ),
       listTileTheme: ListTileThemeData(
@@ -350,35 +373,35 @@ abstract final class AppTheme {
         hintStyle: textTheme.bodyMedium!.copyWith(color: muted),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: glassBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: glassBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: acc, width: 1.4),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titleTextStyle: textTheme.titleLarge,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: ink,
         contentTextStyle: textTheme.bodyMedium!.copyWith(color: onInk),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: acc),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: _BackdropPageTransitions()}),
